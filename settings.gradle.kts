@@ -44,6 +44,7 @@ include(
     "Trakt",
     "Stremio",
     "TMDB",
+    "SkipIt",
 )
 
 

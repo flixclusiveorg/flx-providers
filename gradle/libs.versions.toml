@@ -12,6 +12,7 @@ desugar = "2.1.5"
 jsoup = "1.22.2"
 junit = "4.13.2"
 kotlin = "2.3.21"
+media3 = "1.10.1"
 mockk = "1.14.9"
 okhttp = "5.3.2"
 retrofit = "3.0.0"
@@ -63,6 +64,8 @@ compose-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-test-mani
 compose-ui-tooling = { group = "androidx.compose.ui", name = "ui-tooling" }
 compose-ui-tooling-preview = { group = "androidx.compose.ui", name = "ui-tooling-preview" }
 compose-ui-util = { group = "androidx.compose.ui", name = "ui-util" }
+
+media3-common = { group = "androidx.media3", name = "media3-common", version.ref = "media3" }
 
 retrofit = { group = "com.squareup.retrofit2", name = "retrofit", version.ref = "retrofit" }
 retrofit-kotlinx-serialization = { group = "com.squareup.retrofit2", name = "converter-kotlinx-serialization", version.ref = "retrofit" }
