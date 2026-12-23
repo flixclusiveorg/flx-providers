@@ -6,6 +6,7 @@ import android.graphics.ColorFilter
 import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.drawable.Drawable
+import android.os.Build
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
@@ -61,7 +62,7 @@ internal fun Context.chip(
     setCompoundDrawablesRelative(IconDrawable(icon, color).apply { setBounds(0, 0, dp(22), dp(22)) }, null, null, null)
     background = rounded(if (isOn) Brand.accent else Brand.chip, radiusDp = 20)
     contentDescription = description
-    tooltipText = description
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) tooltipText = description
     isSelected = isOn
     setOnClickListener { guard(onClick) }
 }

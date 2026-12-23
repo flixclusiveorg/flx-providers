@@ -17,11 +17,11 @@ class CanSeekTest {
         }
 
     @Test
-    fun `seeks only a ready player with a seekable video`() {
+    fun `seeks only a seekable video that is ready or buffering`() {
         expectThat(player().canSeek()).isTrue()
         expectThat(player(isSeekable = false).canSeek()).isFalse()
         expectThat(player(hasCommand = false).canSeek()).isFalse()
-        expectThat(player(state = Player.STATE_BUFFERING).canSeek()).isFalse()
+        expectThat(player(state = Player.STATE_BUFFERING).canSeek()).isTrue()
         expectThat(player(state = Player.STATE_IDLE).canSeek()).isFalse()
     }
 }

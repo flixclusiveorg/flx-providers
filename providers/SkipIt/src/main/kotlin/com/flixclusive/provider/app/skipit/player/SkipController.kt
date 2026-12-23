@@ -1,5 +1,7 @@
 package com.flixclusive.provider.app.skipit.player
 
+import android.app.Activity
+import android.os.Build
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.media3.common.Player
@@ -125,7 +127,7 @@ internal class SkipController(
     ) {
         val player = host.player
         val isCurrent = player.isShowing(item)
-        overlay.setVisible(isCurrent && !host.activity.isInPictureInPictureMode)
+        overlay.setVisible(isCurrent && !host.activity.isInPictureInPicture())
         if (!isCurrent || overlay.isMarking) return
 
         val isPaused = !player.playWhenReady && player.playbackState == Player.STATE_READY
@@ -133,7 +135,10 @@ internal class SkipController(
 
         val decision =
             if (player.canSeek()) decider.decide(repository.known(item), player.currentPosition) else SkipDecision.None
-        if (decision is SkipDecision.Skip) skip(player, decision.segment, decider)
+        // While a server change buffers, the position can still be 0, so auto-skip waits.
+        if (decision is SkipDecision.Skip && player.playbackState == Player.STATE_READY) {
+            skip(player, decision.segment, decider)
+        }
         overlay.offer((decision as? SkipDecision.Offer)?.segment)
     }
 
@@ -192,11 +197,14 @@ internal class SkipController(
     }
 }
 
+private fun Activity.isInPictureInPicture() =
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode
+
 private fun Player.isShowing(item: PlaybackItem) = abs(duration - item.durationMs) <= DURATION_TOLERANCE_MS
 
 // Some MKV files have no seek index. Seeking in those would restart the video.
 internal fun Player.canSeek() =
-    playbackState == Player.STATE_READY &&
+    (playbackState == Player.STATE_READY || playbackState == Player.STATE_BUFFERING) &&
         isCurrentMediaItemSeekable &&
         isCommandAvailable(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM)
 

@@ -2,6 +2,7 @@ package com.flixclusive.provider.app.skipit.player
 
 import android.app.Activity
 import android.os.Build
+import android.view.View
 import android.view.inspector.WindowInspector
 import androidx.annotation.MainThread
 import androidx.lifecycle.ViewModel
@@ -58,11 +59,14 @@ internal object HostPlayerLocator {
             ?: error("no running player in ${stores.size} screens")
     }
 
-    private fun findActivity(): Activity? {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) error("needs Android 10 or newer")
-        return WindowInspector
-            .getGlobalWindowViews()
-            .firstNotNullOfOrNull { it.findViewTreeViewModelStoreOwner() as? Activity }
+    private fun findActivity(): Activity? =
+        windowViews().firstNotNullOfOrNull { it.findViewTreeViewModelStoreOwner() as? Activity }
+
+    private fun windowViews(): List<View> {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) return WindowInspector.getGlobalWindowViews()
+
+        val windows = Class.forName("android.view.WindowManagerGlobal").getMethod("getInstance").invoke(null)!!
+        return (windows.readField("mViews") as List<*>).filterIsInstance<View>()
     }
 
     private fun ViewModelStore.viewModels(): List<ViewModel> = keys().mapNotNull { get(it) }

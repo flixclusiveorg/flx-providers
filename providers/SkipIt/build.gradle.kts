@@ -54,13 +54,17 @@ flxProvider {
     description = "Skips intros, recaps and credits using community timestamps."
 
     changelog = """
+        ## 0.0.2
+        - Support Android 6 to 9
+        - Keep the skip button visible while buffering
+
         ## 0.0.1
         - Initial release
     """.trimIndent()
 
     versionMajor = 0
     versionMinor = 0
-    versionPatch = 1
+    versionPatch = 2
     versionBuild = 0
 
     language = Language.Multiple
