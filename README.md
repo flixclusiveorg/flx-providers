@@ -49,6 +49,7 @@ Each provider exposes only the capabilities its source supports:
 | [Discord](providers/Discord) | Tracker                                             |
 | [Letterboxd](providers/Letterboxd) | Catalog, Search, Metadata, Cross-match, Tracker |
 | [SkipIt](providers/SkipIt)   | Tracker                                             |
+| [Nightjar](providers/Nightjar/relay) | Metadata, Media Links, Cross-match. Syncs playback between friends |
 
 ---
 
@@ -60,6 +61,7 @@ Each provider exposes only the capabilities its source supports:
 - [x] Discord
 - [x] Letterboxd
 - [x] SkipIt
+- [x] Nightjar
 - [ ] Simkl
 
 ---

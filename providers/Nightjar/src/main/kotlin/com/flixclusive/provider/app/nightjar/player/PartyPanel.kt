@@ -1,0 +1,340 @@
+package com.flixclusive.provider.app.nightjar.player
+
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.content.Context
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.text.Editable
+import android.text.InputFilter
+import android.text.InputType
+import android.text.TextUtils
+import android.text.TextWatcher
+import android.view.Gravity
+import android.view.HapticFeedbackConstants
+import android.view.View
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.view.animation.OvershootInterpolator
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import com.flixclusive.provider.app.nightjar.room.ChatLine
+import com.flixclusive.provider.app.nightjar.room.ClientMessage
+import com.flixclusive.provider.app.nightjar.room.Member
+import com.flixclusive.provider.app.nightjar.room.Party
+import com.flixclusive.provider.app.nightjar.room.RoomSession
+import com.flixclusive.provider.app.nightjar.room.RoomState
+import com.flixclusive.provider.app.nightjar.settings.shareInvite
+import com.flixclusive.provider.app.nightjar.ui.Brand
+import com.flixclusive.provider.app.nightjar.ui.PartyIcon
+
+private const val MAX_CHAT = 300
+private const val CONFIRM_MS = 3_000L
+private const val CORNER_DP = 28
+private const val DISABLED_ALPHA = 0.38f
+private val reactions = listOf("❤️", "😂", "😮", "😢", "🔥", "👏")
+
+@SuppressLint("ViewConstructor")
+internal class PartyPanel(
+    private val activity: Activity,
+    private val session: RoomSession,
+    onClose: () -> Unit,
+) : LinearLayout(activity) {
+    private val title = activity.label("", sizeSp = 18f).apply { typeface = mediumFont }
+    private val share = activity.iconButton(PartyIcon.SHARE, "Share invite") { party?.let { activity.shareInvite(it.invite) } }
+    private val lock = activity.iconButton(PartyIcon.UNLOCK, "Lock controls") { toggleLock() }
+    private val leave = activity.iconButton(PartyIcon.LEAVE, "Leave the room") { confirmLeave() }
+    private val calmDown = Runnable { showLeave(isAsking = false) }
+
+    private val members = LinearLayout(activity)
+    private val empty =
+        activity.label("Say hi 👋", color = Brand.mutedText).apply { gravity = Gravity.CENTER }
+    private val lines = LinearLayout(activity).apply { orientation = VERTICAL }
+    private val scroll =
+        ScrollView(activity).apply {
+            isVerticalScrollBarEnabled = false
+            addView(lines)
+        }
+    private val send = activity.iconButton(PartyIcon.SEND, "Send") { sendMessage() }
+    private val input =
+        EditText(activity).apply {
+            hint = "Message"
+            textSize = 15f
+            maxLines = 3
+            minHeight = activity.dp(TOUCH_TARGET_DP)
+            filters = arrayOf(InputFilter.LengthFilter(MAX_CHAT))
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            imeOptions = EditorInfo.IME_ACTION_SEND or EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_FLAG_NO_FULLSCREEN
+            background = activity.rounded(Brand.chip, TOUCH_TARGET_DP / 2)
+            setTextColor(Brand.text)
+            setHintTextColor(Brand.mutedText)
+            setPadding(activity.dp(18), activity.dp(10), activity.dp(18), activity.dp(10))
+            setOnEditorActionListener { _, action, _ ->
+                if (action == EditorInfo.IME_ACTION_SEND) guard { sendMessage() }
+                action == EditorInfo.IME_ACTION_SEND
+            }
+        }
+    private val extras = mutableListOf<View>()
+    private var party: Party? = null
+    private var shownRoom: Pair<List<Member>, String?>? = null
+    private var shownChat = emptyList<ChatLine>()
+    private var isAskingToLeave = false
+
+    init {
+        orientation = VERTICAL
+        val corner = activity.dp(CORNER_DP).toFloat()
+        background =
+            GradientDrawable().apply {
+                setColor(Brand.surface)
+                cornerRadii = floatArrayOf(corner, corner, 0f, 0f, 0f, 0f, corner, corner)
+            }
+        elevation = activity.dp(8).toFloat()
+        clipToOutline = true
+        // Keeps taps on the panel from reaching the player underneath.
+        isClickable = true
+
+        val header = LinearLayout(activity).apply { gravity = Gravity.CENTER_VERTICAL }
+        header.addView(title, LayoutParams(0, WRAP_CONTENT, 1f))
+        listOf(lock, share, leave, activity.iconButton(PartyIcon.CLOSE, "Close", onClose)).forEach { header.addView(it, square()) }
+        addView(header, LayoutParams(MATCH_PARENT, WRAP_CONTENT).margins(start = 20, top = 8, end = 8))
+
+        val people =
+            HorizontalScrollView(activity).apply {
+                isHorizontalScrollBarEnabled = false
+                clipToPadding = false
+                setPadding(activity.dp(16), 0, activity.dp(16), 0)
+                addView(members)
+            }
+        addView(people, LayoutParams(MATCH_PARENT, WRAP_CONTENT).margins(top = 4))
+
+        val chat = FrameLayout(activity)
+        chat.addView(empty, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        chat.addView(scroll, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        addView(chat, LayoutParams(MATCH_PARENT, 0, 1f).margins(start = 16, top = 8, end = 16))
+
+        val emoji = LinearLayout(activity)
+        reactions.forEach { emoji.addView(reaction(it), LayoutParams(0, activity.dp(TOUCH_TARGET_DP), 1f)) }
+        addView(emoji, LayoutParams(MATCH_PARENT, WRAP_CONTENT).margins(start = 12, top = 4, end = 12))
+
+        val write = LinearLayout(activity).apply { gravity = Gravity.BOTTOM }
+        write.addView(input, LayoutParams(0, WRAP_CONTENT, 1f))
+        write.addView(send, square().margins(start = 8))
+        addView(write, LayoutParams(MATCH_PARENT, WRAP_CONTENT).margins(start = 16, top = 4, end = 12, bottom = 12))
+
+        extras += listOf(people, emoji)
+        send.look(PartyIcon.SEND, "Send", Brand.onAccent, Brand.accent)
+        input.addTextChangedListener(
+            object : TextWatcher {
+                override fun beforeTextChanged(text: CharSequence?, start: Int, count: Int, after: Int) = Unit
+
+                override fun onTextChanged(text: CharSequence?, start: Int, before: Int, count: Int) = Unit
+
+                override fun afterTextChanged(text: Editable?) = guard { showSend(isAnimated = true) }
+            },
+        )
+        showSend(isAnimated = false)
+        showLeave(isAsking = false)
+    }
+
+    fun show(party: Party) {
+        val before = this.party?.room
+        this.party = party
+        val room = party.room
+        if (!isAskingToLeave) title.text = party.invite.code
+
+        lock.visibility = if (room?.isHost == true) VISIBLE else GONE
+        if (room != null && room.server.isLocked != before?.server?.isLocked) showLock(room.server.isLocked)
+        if (room != null) showMembers(room)
+    }
+
+    fun showChat(chat: List<ChatLine>) {
+        if (chat == shownChat) return
+        val isMore = shownChat.isNotEmpty() && chat.size > shownChat.size && chat.subList(0, shownChat.size) == shownChat
+        val from = if (isMore) shownChat.size else 0
+        if (!isMore) lines.removeAllViews()
+        for (index in from until chat.size) {
+            val isFirst = index == 0 || chat[index - 1].name != chat[index].name || chat[index - 1].isMine != chat[index].isMine
+            addLine(chat[index], isFirst, isAnimated = isMore || chat.size == 1)
+        }
+        shownChat = chat
+        empty.visibility = if (chat.isEmpty()) VISIBLE else GONE
+        scrollToEnd()
+    }
+
+    // In landscape the keyboard leaves room for little more than the chat.
+    fun fitKeyboard(heightPx: Int) {
+        if (paddingBottom == heightPx) return
+        setPadding(0, 0, 0, heightPx)
+        extras.forEach { it.visibility = if (heightPx > 0) GONE else VISIBLE }
+        scrollToEnd()
+    }
+
+    fun hideKeyboard() {
+        input.clearFocus()
+        val keyboard = activity.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+        keyboard.hideSoftInputFromWindow(windowToken, 0)
+        removeCallbacks(calmDown)
+        if (isAskingToLeave) showLeave(isAsking = false)
+    }
+
+    private fun scrollToEnd() = scroll.post { scroll.smoothScrollTo(0, lines.height) }
+
+    private fun addLine(line: ChatLine, isFirst: Boolean, isAnimated: Boolean) {
+        val row =
+            LinearLayout(activity).apply {
+                orientation = VERTICAL
+                gravity = if (line.isMine) Gravity.END else Gravity.START
+            }
+        if (isFirst && !line.isMine) {
+            row.addView(
+                activity.label(line.name, sizeSp = 12f, color = Brand.accent).apply { typeface = mediumFont },
+                LayoutParams(WRAP_CONTENT, WRAP_CONTENT).margins(start = 12, bottom = 2),
+            )
+        }
+        val bubble =
+            activity.label(line.text, sizeSp = 15f, color = if (line.isMine) Brand.onContainer else Brand.text).apply {
+                maxWidth = activity.dp(240)
+                setPadding(activity.dp(12), activity.dp(8), activity.dp(12), activity.dp(8))
+                background = activity.rounded(if (line.isMine) Brand.container else Brand.chip, radiusDp = 18)
+            }
+        row.addView(bubble, LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
+        lines.addView(row, LayoutParams(MATCH_PARENT, WRAP_CONTENT).margins(top = if (isFirst) 10 else 3))
+
+        if (!isAnimated) return
+        row.alpha = 0f
+        row.translationY = activity.dp(16).toFloat()
+        row.animate().alpha(1f).translationY(0f).setDuration(ENTER_MS).setInterpolator(enterEasing)
+    }
+
+    private fun showMembers(room: RoomState) {
+        val next = room.server.members to room.server.hostId
+        if (next == shownRoom) return
+        val known = shownRoom?.first?.map { it.id }.orEmpty()
+        shownRoom = next
+        members.removeAllViews()
+        room.server.members.forEach { member ->
+            val view = avatar(member, isHost = member.id == room.server.hostId, isYou = member.id == room.server.you)
+            members.addView(view, LayoutParams(activity.dp(60), WRAP_CONTENT))
+            if (member.id !in known) {
+                view.scaleX = 0f
+                view.scaleY = 0f
+                view.animate().scaleX(1f).scaleY(1f).setDuration(ENTER_MS).setInterpolator(OvershootInterpolator(1.5f))
+            }
+        }
+    }
+
+    private fun avatar(member: Member, isHost: Boolean, isYou: Boolean): View {
+        val isHere = member.isOnline && member.isWatching
+        val face = FrameLayout(activity)
+        face.addView(
+            activity.label(member.name.take(1).uppercase(), sizeSp = 16f, color = if (isHere) Brand.onContainer else Brand.mutedText).apply {
+                typeface = mediumFont
+                gravity = Gravity.CENTER
+                background = activity.rounded(if (isHere) Brand.container else Brand.chip, radiusDp = 20)
+            },
+            FrameLayout.LayoutParams(activity.dp(40), activity.dp(40)),
+        )
+        if (isHost) {
+            val star =
+                ImageView(activity).apply {
+                    setImageDrawable(activity.icon(PartyIcon.STAR, Brand.onAccent, sizeDp = 12))
+                    scaleType = ImageView.ScaleType.CENTER
+                    background = activity.rounded(Brand.accent, radiusDp = 8)
+                }
+            face.addView(star, FrameLayout.LayoutParams(activity.dp(16), activity.dp(16), Gravity.BOTTOM or Gravity.END))
+        }
+
+        val name = if (isYou) "You" else member.name
+        val state = if (!member.isOnline) "offline" else if (member.isWatching) "watching" else "not watching"
+        return LinearLayout(activity).apply {
+            orientation = VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            alpha = if (member.isOnline) 1f else DISABLED_ALPHA
+            contentDescription = listOfNotNull(name, "host".takeIf { isHost }, state).joinToString()
+            addView(face, LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
+            addView(
+                activity.label(name, sizeSp = 11f, color = if (isHere) Brand.text else Brand.mutedText).apply {
+                    gravity = Gravity.CENTER
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.END
+                },
+                LayoutParams(MATCH_PARENT, WRAP_CONTENT).margins(start = 2, top = 4, end = 2),
+            )
+        }
+    }
+
+    private fun reaction(emoji: String): TextView =
+        activity.label(emoji, sizeSp = 24f).apply {
+            gravity = Gravity.CENTER
+            contentDescription = "React $emoji"
+            background = pressable(activity.rounded(Color.TRANSPARENT, TOUCH_TARGET_DP / 2), Brand.accent)
+            setOnClickListener {
+                guard {
+                    session.send(ClientMessage.React(emoji))
+                    performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                    scaleX = 1.45f
+                    scaleY = 1.45f
+                    animate().scaleX(1f).scaleY(1f).setDuration(ENTER_MS).setInterpolator(OvershootInterpolator(2f))
+                }
+            }
+        }
+
+    private fun showSend(isAnimated: Boolean) {
+        val canSend = input.text.isNotBlank()
+        if (isAnimated && send.isEnabled == canSend) return
+        send.isEnabled = canSend
+        val size = if (canSend) 1f else 0.85f
+        send.animate().alpha(if (canSend) 1f else DISABLED_ALPHA).scaleX(size).scaleY(size)
+            .setDuration(if (isAnimated) EXIT_MS else 0).setInterpolator(enterEasing)
+    }
+
+    private fun sendMessage() {
+        val text = input.text.toString().trim()
+        if (text.isEmpty()) return
+        session.send(ClientMessage.Chat(text))
+        input.text.clear()
+    }
+
+    private fun toggleLock() {
+        val room = party?.room ?: return
+        lock.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+        session.send(ClientMessage.Lock(!room.server.isLocked))
+    }
+
+    private fun showLock(isLocked: Boolean) =
+        if (isLocked) {
+            lock.look(PartyIcon.LOCK, "Unlock controls", Brand.onContainer, Brand.container)
+        } else {
+            lock.look(PartyIcon.UNLOCK, "Lock controls")
+        }
+
+    // An icon next to Close is easy to hit by mistake, so leaving takes a second tap.
+    private fun confirmLeave() {
+        removeCallbacks(calmDown)
+        if (isAskingToLeave) return session.leave()
+        showLeave(isAsking = true)
+        postDelayed(calmDown, CONFIRM_MS)
+    }
+
+    private fun showLeave(isAsking: Boolean) {
+        isAskingToLeave = isAsking
+        if (isAsking) {
+            leave.look(PartyIcon.LEAVE, "Tap again to leave", Brand.onErrorContainer, Brand.errorContainer)
+        } else {
+            leave.look(PartyIcon.LEAVE, "Leave the room")
+        }
+        title.text = if (isAsking) "Tap again to leave" else party?.invite?.code
+    }
+
+    private fun square() = LayoutParams(activity.dp(TOUCH_TARGET_DP), activity.dp(TOUCH_TARGET_DP))
+
+    private fun LayoutParams.margins(start: Int = 0, top: Int = 0, end: Int = 0, bottom: Int = 0) =
+        apply { setMargins(activity.dp(start), activity.dp(top), activity.dp(end), activity.dp(bottom)) }
+}

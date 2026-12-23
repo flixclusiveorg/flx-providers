@@ -45,6 +45,7 @@ include(
     "Stremio",
     "TMDB",
     "SkipIt",
+    "Nightjar",
 )
 
 
