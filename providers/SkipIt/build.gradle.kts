@@ -54,6 +54,10 @@ flxProvider {
     description = "Skips intros, recaps and credits using community timestamps."
 
     changelog = """
+        ## 0.0.3
+        - Fade the skip and mark buttons in and out
+        - Shrink the buttons slightly when pressed
+
         ## 0.0.2
         - Support Android 6 to 9
         - Keep the skip button visible while buffering
@@ -64,7 +68,7 @@ flxProvider {
 
     versionMajor = 0
     versionMinor = 0
-    versionPatch = 2
+    versionPatch = 3
     versionBuild = 0
 
     language = Language.Multiple

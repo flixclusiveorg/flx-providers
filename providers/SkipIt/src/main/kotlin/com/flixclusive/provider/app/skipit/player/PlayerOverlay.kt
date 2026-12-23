@@ -16,30 +16,30 @@ internal class PlayerOverlay(
     private val markActions: MarkActions,
 ) {
     private val root = FrameLayout(activity)
-    private val skip = activity.button("", isStrong = true) { offered?.let(onSkip) }
-    private val mark = activity.button("+ Mark segment", onClick = ::openMarkSheet)
+    private val skip = activity.button("", isStrong = true, onClick = ::skipOffered).fadeable()
+    private val mark = activity.button("+ Mark segment", onClick = ::openMarkSheet).fadeable()
     private var sheet: MarkSheet? = null
     private var offered: Segment? = null
 
     val isMarking get() = sheet?.visibility == View.VISIBLE
 
     init {
-        skip.visibility = View.GONE
-        mark.visibility = View.GONE
         root.addView(skip, params(Gravity.BOTTOM or Gravity.END, bottom = 120))
         root.addView(mark, params(Gravity.TOP or Gravity.END, top = 64))
         activity.findViewById<ViewGroup>(android.R.id.content).addView(root, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
     }
 
-    fun setVisible(isVisible: Boolean) = root.show(isVisible)
+    fun setVisible(isVisible: Boolean) {
+        root.visibility = if (isVisible) View.VISIBLE else View.GONE
+    }
 
     fun offer(segment: Segment?) {
         offered = segment
         if (segment != null) skip.text = "Skip ${segment.type.label.lowercase()}"
-        skip.show(segment != null)
+        skip.fade(segment != null)
     }
 
-    fun offerMarking(isOffered: Boolean) = mark.show(isOffered && !isMarking)
+    fun offerMarking(isOffered: Boolean) = mark.fade(isOffered && !isMarking)
 
     fun closeMarkSheet() {
         sheet?.let(root::removeView)
@@ -50,9 +50,14 @@ internal class PlayerOverlay(
         (root.parent as? ViewGroup)?.removeView(root)
     }
 
+    private fun skipOffered() {
+        offered?.let(onSkip)
+        offer(null)
+    }
+
     private fun openMarkSheet() {
         offer(null)
-        mark.show(false)
+        mark.fade(false)
         sheet?.let { return it.reveal() }
 
         val width = minOf(activity.dp(SHEET_WIDTH_DP), root.width)
@@ -64,8 +69,4 @@ internal class PlayerOverlay(
         FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, gravity).apply {
             setMargins(activity.dp(24), activity.dp(top), activity.dp(24), activity.dp(bottom))
         }
-
-    private fun View.show(isShown: Boolean) {
-        visibility = if (isShown) View.VISIBLE else View.GONE
-    }
 }
