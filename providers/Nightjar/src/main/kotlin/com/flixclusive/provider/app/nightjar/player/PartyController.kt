@@ -28,6 +28,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -47,6 +48,7 @@ internal class PartyController(
     private val hostLinks: HostLinkProvider,
     private val isSharing: suspend () -> Boolean,
     startSharing: suspend () -> Unit,
+    private val sound: MessageSound,
     private val now: () -> Long,
 ) {
     private val engine = SyncEngine()
@@ -133,6 +135,7 @@ internal class PartyController(
             launch { session.notices.collect(::onNotice) }
             launch { session.reactions.collect { overlay?.react(it) } }
             launch { session.chat.collect { showChat() } }
+            launch { session.chat.drop(1).collect { if (it.lastOrNull()?.isMine == false) overlay?.playSound() } }
             launch { session.party.collect { party -> party?.room?.let { browserSharing.update(it) } } }
             launch { session.asks.collect { launch { offer(it) } } }
             launch { session.subtitleAsks.collect { launch { sendSubtitle(it) } } }
@@ -389,7 +392,7 @@ internal class PartyController(
     private fun showOverlay(activity: Activity) {
         if (overlay?.activity === activity) return
         overlay?.remove()
-        overlay = PartyOverlay(activity, session, ::showChat)
+        overlay = PartyOverlay(activity, session, sound, ::showChat)
         showChat()
     }
 

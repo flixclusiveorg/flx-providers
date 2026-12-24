@@ -15,6 +15,7 @@ internal object PrefsKey {
     const val NAME = "nightjar_prefs_name"
     const val RELAY = "nightjar_prefs_relay"
     const val SHARE_LINK = "nightjar_prefs_share_link"
+    const val SOUND = "nightjar_prefs_sound"
     const val LAST_PARTY = "nightjar_prefs_last_party"
     const val LAST_INVITE = "nightjar_prefs_last_invite"
 }

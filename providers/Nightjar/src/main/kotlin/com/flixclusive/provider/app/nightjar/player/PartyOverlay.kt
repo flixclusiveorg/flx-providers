@@ -17,6 +17,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
 import com.flixclusive.provider.app.nightjar.room.ChatLine
 import com.flixclusive.provider.app.nightjar.room.Party
 import com.flixclusive.provider.app.nightjar.room.RoomSession
@@ -26,6 +28,7 @@ import kotlin.random.Random
 
 private const val PANEL_WIDTH_DP = 360
 private const val SCRIM_ALPHA = 0.5f
+private const val OPEN_CHAT_VOLUME = 0.5f
 private const val ANNOUNCE_MS = 3_500L
 private const val REACTION_MS = 2_800L
 
@@ -34,6 +37,7 @@ private const val REACTION_MS = 2_800L
 internal class PartyOverlay(
     val activity: Activity,
     private val session: RoomSession,
+    private val sound: MessageSound,
     private val onPanelToggled: () -> Unit,
 ) {
     private val root = FrameLayout(activity).apply { clipChildren = false }
@@ -43,7 +47,7 @@ internal class PartyOverlay(
     private val notes = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
     private val hideAnnouncement = Runnable { announcement.show(null, null) }
     private val scrim = View(activity)
-    private val panel = PartyPanel(activity, session, ::closePanel)
+    private val panel = PartyPanel(activity, session, sound, ::closePanel)
     private var party: Party? = null
 
     private val onBack =
@@ -98,6 +102,12 @@ internal class PartyOverlay(
     fun showChat(lines: List<ChatLine>, unread: Int) {
         panel.showChat(lines)
         bubble.setUnread(unread)
+    }
+
+    // Not from the background. Picture-in-picture stays started.
+    fun playSound() {
+        val isInSight = (activity as LifecycleOwner).lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+        if (isInSight) sound.play(activity, if (isPanelOpen) OPEN_CHAT_VOLUME else 1f)
     }
 
     fun announce(text: String, icon: PartyIcon? = null) {

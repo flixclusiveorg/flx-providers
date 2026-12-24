@@ -57,6 +57,10 @@ flxProvider {
     description = "Watch in sync with friends, with chat and reactions."
 
     changelog = """
+        ## 0.0.5
+        - A message from someone else makes a short knocking sound. The bell in the chat turns it off.
+        - Hosts MUST deploy their relay again for the sound in the browser.
+
         ## 0.0.4
         - The chat stays with you on every screen of the app, not only in the player.
         - Hosts can remove someone from the chat panel. Tap their picture.
@@ -86,7 +90,7 @@ flxProvider {
 
     versionMajor = 0
     versionMinor = 0
-    versionPatch = 4
+    versionPatch = 5
     versionBuild = 0
 
     iconUrl = "https://i.imgur.com/1EOOWvn.png"

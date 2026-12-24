@@ -46,12 +46,18 @@ private val reactions = listOf("❤️", "😂", "😮", "😢", "🔥", "👏")
 internal class PartyPanel(
     private val activity: Activity,
     private val session: RoomSession,
+    private val sound: MessageSound,
     onClose: () -> Unit,
 ) : LinearLayout(activity) {
     private val title = activity.label("", sizeSp = 18f).apply { typeface = mediumFont }
     private val share = activity.iconButton(PartyIcon.SHARE, "Share invite") { party?.let { activity.shareInvite(it) } }
     private val lock = activity.iconButton(PartyIcon.UNLOCK, "Lock controls") { toggleLock() }
     private val leave = activity.iconButton(PartyIcon.LEAVE, "Leave the room") { confirmLeave() }
+    private val bell =
+        activity.iconButton(PartyIcon.SOUND, "") {
+            sound.toggle(activity)
+            showBell()
+        }
     private val calmDown = Runnable { showLeave(isAsking = false) }
 
     private val members = LinearLayout(activity)
@@ -120,7 +126,11 @@ internal class PartyPanel(
                 setPadding(activity.dp(16), 0, activity.dp(16), 0)
                 addView(members)
             }
-        addView(people, LayoutParams(MATCH_PARENT, WRAP_CONTENT).margins(top = 4))
+        val top = LinearLayout(activity)
+        top.addView(people, LayoutParams(0, WRAP_CONTENT, 1f))
+        top.addView(bell, square().margins(end = 8))
+        addView(top, LayoutParams(MATCH_PARENT, WRAP_CONTENT).margins(top = 4))
+        showBell()
 
         removeRow.addView(removeText, LayoutParams(0, WRAP_CONTENT, 1f))
         removeRow.addView(textButton("Cancel", Brand.text, Color.TRANSPARENT) { askToRemove(null) })
@@ -142,7 +152,7 @@ internal class PartyPanel(
         write.addView(send, square().margins(start = 8))
         addView(write, LayoutParams(MATCH_PARENT, WRAP_CONTENT).margins(start = 16, top = 4, end = 12, bottom = 12))
 
-        extras += listOf(people, emoji)
+        extras += listOf(top, emoji)
         send.look(PartyIcon.SEND, "Send", Brand.onAccent, Brand.accent)
         input.addTextChangedListener(
             object : TextWatcher {
@@ -363,6 +373,14 @@ internal class PartyPanel(
         } else {
             lock.look(PartyIcon.UNLOCK, "Lock controls")
         }
+
+    private fun showBell() {
+        if (sound.isOn) {
+            bell.look(PartyIcon.SOUND, "Turn message sound off", Brand.mutedText)
+        } else {
+            bell.look(PartyIcon.SILENT, "Turn message sound on", Brand.mutedText)
+        }
+    }
 
     // An icon next to Close is easy to hit by mistake, so leaving takes a second tap.
     private fun confirmLeave() {

@@ -3,6 +3,7 @@ import { FullscreenChat } from "./fullscreen.js";
 import { clock, label, Party } from "./party.js";
 import { Player } from "./player.js";
 import { Session } from "./session.js";
+import { MessageSound } from "./sound.js";
 import { SubtitleSync } from "./subtitle-sync.js";
 import { host } from "./sync.js";
 
@@ -12,6 +13,7 @@ const NAME = "nightjar-name";
 const PANEL = "nightjar-panel";
 const NOTE_MS = 3_500;
 const CONFIRM_MS = 3_000;
+const OPEN_CHAT_VOLUME = 0.5;
 const MAX_LINES = 200;
 
 const INFO = `<svg viewBox="0 0 24 24" fill="currentColor">${document.getElementById("i-info").innerHTML}</svg>`;
@@ -116,6 +118,7 @@ function enter(name) {
   const fullscreen = new FullscreenChat(player.element, (text) => session.send({ type: "chat", text }));
   const syncPanel = $("sync");
   const sync = new SubtitleSync(syncPanel, player);
+  const sound = new MessageSound();
   let unread = 0;
   let lastName = null;
   let noteTimer = null;
@@ -137,7 +140,10 @@ function enter(name) {
     lastName = memberId;
     addLine(line);
     fullscreen.add(name, text);
-    if ((document.hidden || $("party").hidden) && !isMine) showUnread(unread + 1);
+    if (isMine) return;
+    if (document.hidden || $("party").hidden) showUnread(unread + 1);
+    const isInSight = !document.hidden && !$("party").hidden && !player.element.isFullscreenActive();
+    sound.play(isInSight ? OPEN_CHAT_VOLUME : 1);
   });
 
   session.addEventListener("react", ({ detail: { emoji, name } }) => float(`${emoji} ${name}`, player.element));
@@ -236,6 +242,11 @@ function enter(name) {
     button.addEventListener("click", () => session.send({ type: "react", emoji }));
     $("reactions").append(button);
   }
+  $("sound").addEventListener("click", () => {
+    sound.toggle();
+    showSound();
+  });
+  showSound();
   document.addEventListener("visibilitychange", () => !document.hidden && !$("party").hidden && showUnread(0));
   $("hide-party").addEventListener("click", () => showPanel(false));
   $("show-party").addEventListener("click", () => showPanel(true));
@@ -290,6 +301,12 @@ function enter(name) {
     $("title").title = media ? label(media) : "";
     $("title-text").textContent = isAsking ? "Tap again to leave" : media ? label(media) : `${host(session.room)?.name ?? "The"} party`;
     document.title = `${unread ? `(${unread}) ` : ""}${tabTitle(media)}`;
+  }
+
+  function showSound() {
+    const text = sound.isOn ? "Turn message sound off" : "Turn message sound on";
+    Object.assign($("sound"), { title: text, ariaLabel: text });
+    $("sound").replaceChildren(icon(sound.isOn ? "sound" : "silent"));
   }
 
   function tell(text) {

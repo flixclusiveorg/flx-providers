@@ -25,6 +25,8 @@
       <symbol id="i-send" viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z" /></symbol>
       <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z" /></symbol>
       <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></symbol>
+      <symbol id="i-sound" viewBox="0 0 24 24"><path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z" /></symbol>
+      <symbol id="i-silent" viewBox="0 0 24 24"><path d="M20 18.69L7.84 6.14 5.27 3.49 4 4.76l2.8 2.8v.01c-.52.99-.8 2.16-.8 3.42v5l-2 2v1h13.73l2 2L21 19.72l-1-1.03zM12 22c1.11 0 2-.89 2-2h-4c0 1.11.89 2 2 2zm6-7.32V11c0-3.08-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68c-.15.03-.29.08-.42.12-.1.03-.2.07-.3.11h-.01c-.01 0-.01 0-.02.01-.23.09-.46.2-.68.31 0 0-.01 0-.01.01L18 14.68z" /></symbol>
       <symbol id="i-info" viewBox="0 0 24 24"><path d="M11 7h2v2h-2zm0 4h2v6h-2zm1-9C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z" /></symbol>
     </svg>
 
@@ -82,7 +84,10 @@
           <button id="leave" class="icon" type="button" aria-label="Leave the party" title="Leave the party"><svg aria-hidden="true"><use href="#i-leave" /></svg></button>
           <button id="hide-party" class="icon" type="button" aria-label="Hide the chat" title="Hide the chat" aria-controls="party"><svg aria-hidden="true"><use href="#i-close" /></svg></button>
         </header>
-        <ul id="members" aria-label="Members"></ul>
+        <div id="people">
+          <ul id="members" aria-label="Members"></ul>
+          <button id="sound" class="icon" type="button"></button>
+        </div>
         <ol id="chat" aria-label="Chat" aria-live="polite" tabindex="0"></ol>
         <div id="reactions" role="group" aria-label="Reactions"></div>
         <form id="write">

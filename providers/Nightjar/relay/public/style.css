@@ -105,7 +105,9 @@ aside h1 { flex: 1; min-width: 0; font-size: 1.05rem; line-height: 1.25; }
 }
 #leave.asking, #leave.asking:hover { background: var(--danger); color: var(--on-danger); }
 
-#members { display: flex; flex: none; padding: 6px 14px 0; overflow-x: auto; scrollbar-width: none; }
+#people { display: flex; flex: none; padding-right: 8px; }
+#sound svg { color: var(--muted); }
+#members { display: flex; flex: 1; min-width: 0; padding: 6px 14px 0; overflow-x: auto; scrollbar-width: none; }
 #members li { flex: none; width: 64px; display: grid; align-content: start; justify-items: center; font-size: 0.72rem; line-height: 1.35; color: var(--muted); }
 #members li.watching { color: var(--text); }
 #members li.offline { opacity: 0.38; }
@@ -168,7 +170,7 @@ aside, #sync { grid-area: 1 / 2; }
 
 /* The keyboard leaves room for little more than the chat. */
 @media (pointer: coarse) {
-  aside:has(#message:focus) :is(#members, #reactions) { display: none; }
+  aside:has(#message:focus) :is(#people, #reactions) { display: none; }
 }
 @media (pointer: coarse) and (max-height: 260px) {
   aside:has(#message:focus) header { display: none; }
