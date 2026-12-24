@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -22,6 +21,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
+import com.flixclusive.provider.app.nightjar.ui.PartyIcon
+import com.flixclusive.provider.app.nightjar.ui.WideButton
 
 private val steps =
     listOf(
@@ -29,7 +30,7 @@ private val steps =
         "Sign in" to "Use any option you like, or create a free account.",
         "Deploy the relay" to "Follow the steps on the page and keep the suggested settings. It may ask you to connect a Git account to hold a copy.",
         "Copy the address" to "It ends in workers.dev. You find it on the page of your new Worker.",
-        "Paste it here" to "Put it under Relay address. When it says the relay works, create a room.",
+        "Paste it here" to "Put it under Relay address. When a check mark appears, create a room.",
     )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -53,7 +54,7 @@ internal fun RelayGuide(onDismiss: () -> Unit) {
                 Hint("The relay passes play, pause and chat between your devices. You set it up once, and only the host needs one.")
             }
             steps.forEachIndexed { index, (title, detail) -> Step(index + 1, title, detail) }
-            Button(onClick = { uriHandler.openUri(DEPLOY_URL) }, modifier = Modifier.fillMaxWidth()) { Text("Open Cloudflare") }
+            WideButton(text = "Open Cloudflare", icon = PartyIcon.RELAY, modifier = Modifier.fillMaxWidth()) { uriHandler.openUri(DEPLOY_URL) }
             Hint("The free plan covers 100,000 requests a day. Past that, parties stop until the next day. You are not charged.")
         }
     }

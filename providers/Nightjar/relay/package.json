@@ -1,12 +1,15 @@
 {
   "name": "nightjar-relay",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
     "test": "node --test"
+  },
+  "dependencies": {
+    "movi-player": "0.4.1"
   },
   "devDependencies": {
     "wrangler": "^4.0.0"

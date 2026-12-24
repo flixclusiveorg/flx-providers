@@ -257,7 +257,7 @@ internal class PartyPanel(
             orientation = VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             alpha = if (member.isOnline) 1f else DISABLED_ALPHA
-            contentDescription = listOfNotNull(name, "host".takeIf { isHost }, state).joinToString()
+            contentDescription = listOfNotNull(name, "host".takeIf { isHost }, "in a browser".takeIf { member.isWeb }, state).joinToString()
             addView(face, LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
             addView(
                 activity.label(name, sizeSp = 11f, color = if (isHere) Brand.text else Brand.mutedText).apply {
@@ -267,6 +267,9 @@ internal class PartyPanel(
                 },
                 LayoutParams(MATCH_PARENT, WRAP_CONTENT).margins(start = 2, top = 4, end = 2),
             )
+            if (member.isWeb) {
+                addView(activity.label("Browser", sizeSp = 10f, color = Brand.accent).apply { gravity = Gravity.CENTER })
+            }
         }
     }
 

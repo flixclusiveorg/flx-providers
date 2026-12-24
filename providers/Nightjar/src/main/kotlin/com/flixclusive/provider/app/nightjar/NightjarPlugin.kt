@@ -17,6 +17,7 @@ import com.flixclusive.provider.capability.CrossMatchProviderApi
 import com.flixclusive.provider.capability.MediaMetadataProviderApi
 import com.flixclusive.provider.capability.MediaLinkProviderApi
 import com.flixclusive.provider.extensions.getBool
+import com.flixclusive.provider.extensions.setBool
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -35,8 +36,9 @@ class NightjarPlugin : ProviderPlugin() {
     private val hostLinks by lazy { HostLinkProvider(session, id) }
     private val opener by lazy {
         val isSharing = suspend { settings.getBool(PrefsKey.SHARE_LINK, false) }
+        val startSharing = suspend { settings.setBool(PrefsKey.SHARE_LINK, true) }
         TitleOpener(session, scope, hostLinks) { id }
-            .also { PartyController(session, scope, it, hostLinks, isSharing, SystemClock::elapsedRealtime).start() }
+            .also { PartyController(session, scope, it, hostLinks, isSharing, startSharing, SystemClock::elapsedRealtime).start() }
     }
 
     override suspend fun getCrossMatchApi(context: Context): CrossMatchProviderApi = hostLinks

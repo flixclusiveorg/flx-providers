@@ -3,6 +3,7 @@ package com.flixclusive.provider.app.nightjar.player
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import com.flixclusive.core.util.log.warnLog
+import com.flixclusive.provider.app.nightjar.room.About
 import com.flixclusive.provider.app.nightjar.room.ClientMessage
 import com.flixclusive.provider.app.nightjar.room.Notice
 import com.flixclusive.provider.app.nightjar.room.PartyMedia
@@ -44,6 +45,7 @@ internal class PartyController(
     private val opener: TitleOpener,
     private val hostLinks: HostLinkProvider,
     private val isSharing: suspend () -> Boolean,
+    startSharing: suspend () -> Unit,
     private val now: () -> Long,
 ) {
     private val engine = SyncEngine()
@@ -62,6 +64,11 @@ internal class PartyController(
 
     // Who plays the host's link, and which one they were sent.
     private val borrowers = mutableMapOf<String, String>()
+
+    // The only addresses a guest may have this phone read, with the headers of the stream they came with.
+    private val lentSubtitles = mutableMapOf<String, Map<String, String>>()
+
+    private val browserSharing = BrowserSharing(startSharing)
 
     private val listener =
         object : Player.Listener {
@@ -112,6 +119,8 @@ internal class PartyController(
                     decider.reset()
                     opener.cancel()
                     borrowers.clear()
+                    lentSubtitles.clear()
+                    browserSharing.reset()
                 }
             }
         }
@@ -123,7 +132,9 @@ internal class PartyController(
             launch { session.notices.collect(::onNotice) }
             launch { session.reactions.collect { overlay?.react(it) } }
             launch { session.chat.collect { showChat() } }
+            launch { session.party.collect { party -> party?.room?.let { browserSharing.update(it) } } }
             launch { session.asks.collect { launch { offer(it) } } }
+            launch { session.subtitleAsks.collect { launch { sendSubtitle(it) } } }
             launch { session.offers.collect(hostLinks::onOffer) }
             launch {
                 while (true) {
@@ -146,7 +157,7 @@ internal class PartyController(
             if (party.room != null && decider.shouldOpen(party.room, screen != null, wasInStep = aligned != null)) opener.open()
             if (screen == null) {
                 detach()
-                present(isWatching = false, isBuffering = false)
+                present(isWatching = false, isBuffering = party.room?.isHost == false && opener.isOpening)
                 return@guard
             }
             attach(screen)
@@ -184,7 +195,7 @@ internal class PartyController(
         val target = room.media ?: return "Only the host can pick what to watch"
         val match = local.matches(target)
         if (match != MediaMatch.SAME) {
-            present(isWatching = followUntilMs != null, isBuffering = true)
+            present(isWatching = followUntilMs != null, isBuffering = followUntilMs != null)
             return when {
                 followUntilMs != null -> "Opening ${target.episodeLabel}…"
                 match == MediaMatch.OTHER_EPISODE -> "Go to ${target.episodeLabel} to rejoin"
@@ -205,8 +216,7 @@ internal class PartyController(
         } else if (stalledSinceMs == null) {
             stalledSinceMs = now()
         }
-        // Someone still opening the video for the first time neither holds up the room nor starts its clock.
-        val isStalled = isKnownToPlay && stalledSinceMs?.let { now() - it >= STALL_REPORT_MS } == true
+        val isStalled = stalledSinceMs?.let { !isKnownToPlay || now() - it >= STALL_REPORT_MS } == true
         present(isWatching = isKnownToPlay, isBuffering = isStalled)
 
         val room = session.party.value?.room ?: return
@@ -250,6 +260,8 @@ internal class PartyController(
 
     // The guest may be quicker to the next episode than the host, so wait for the host's own link.
     private suspend fun offer(ask: ServerMessage.Ask) {
+        // The guest may ask before the setting is saved.
+        session.party.value?.room?.let { browserSharing.update(it) }
         val link =
             withTimeoutOrNull(OWN_LINK_LIMIT_MS) {
                 if (isSharing()) {
@@ -260,14 +272,22 @@ internal class PartyController(
                 }
                 null
             }
-        lend(ask.memberId, ask.season, ask.episode, link)
+        lend(ask.memberId, ask.season, ask.episode, link, aboutFor(ask))
     }
 
-    private fun lend(memberId: String, season: Int?, episode: Int?, link: HostLink?) {
-        if (link != null) borrowers[memberId] = link.url
+    private fun lend(memberId: String, season: Int?, episode: Int?, link: HostLink?, about: About? = null) {
+        if (link != null) {
+            borrowers[memberId] = link.url
+            link.subtitles.forEach { lentSubtitles[it.url] = link.headers.forSubtitles() }
+        }
         session.send(
-            ClientMessage.Offer(memberId, season, episode, link?.url, link?.headers.orEmpty(), link?.subtitles.orEmpty()),
+            ClientMessage.Offer(memberId, season, episode, link?.url, link?.headers.orEmpty(), link?.subtitles.orEmpty(), about),
         )
+    }
+
+    private suspend fun sendSubtitle(ask: ServerMessage.AskSubtitle) {
+        val headers = lentSubtitles[ask.url] ?: return
+        session.send(ClientMessage.Subtitle(ask.memberId, ask.url, readSubtitle(ask.url, headers)))
     }
 
     // The host can change server or provider at any time, often because the old link died.
@@ -312,8 +332,21 @@ internal class PartyController(
         }
     }
 
+    private fun aboutFor(ask: ServerMessage.Ask): About? {
+        val isWeb = session.party.value?.room?.server?.members?.any { it.id == ask.memberId && it.isWeb } == true
+        val screen = host?.takeIf { isWeb } ?: return null
+        return try {
+            val local = screen.media()
+            if (local?.season == ask.season && local?.episode == ask.episode) screen.about() else null
+        } catch (e: Exception) {
+            warnLog("[Nightjar] No details to share: $e")
+            null
+        }
+    }
+
+    // Buffering without watching means still opening. The room only waits for that when the title is new.
     private fun present(isWatching: Boolean, isBuffering: Boolean) {
-        val next = ClientMessage.Presence(isWatching, isWatching && isBuffering)
+        val next = ClientMessage.Presence(isWatching, isBuffering)
         if (next == presence || session.party.value?.isConnected != true) return
         presence = next
         session.send(next)

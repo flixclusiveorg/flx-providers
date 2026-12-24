@@ -3,6 +3,8 @@
   "name": "nightjar-relay",
   "main": "src/worker.js",
   "compatibility_date": "2026-11-01",
+  "build": { "command": "node scripts/vendor.js" },
+  "assets": { "directory": "public", "binding": "ASSETS", "run_worker_first": ["/", "/rooms/*", "/stream/*", "/subtitle/*"] },
   "durable_objects": {
     "bindings": [{ "name": "ROOMS", "class_name": "RoomObject" }]
   },

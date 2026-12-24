@@ -18,6 +18,7 @@ class InviteTest {
         ).forEach { expectThat(Invite.parse(it, savedRelay = "other.dev")).describedAs(it).isEqualTo(invite) }
 
         expectThat(Invite.parse(invite.toString(), null)).isEqualTo(invite)
+        expectThat(Invite.parse(invite.link, null)).isEqualTo(invite)
     }
 
     @Test

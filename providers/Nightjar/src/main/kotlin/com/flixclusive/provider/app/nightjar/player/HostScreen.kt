@@ -11,9 +11,11 @@ import com.flixclusive.model.media.common.tv.Episode
 import com.flixclusive.provider.app.nightjar.callSuspend
 import com.flixclusive.provider.app.nightjar.get
 import com.flixclusive.provider.app.nightjar.read
+import com.flixclusive.provider.app.nightjar.room.About
 import com.flixclusive.provider.app.nightjar.room.PartyMedia
 import com.flixclusive.provider.app.nightjar.room.PartySubtitle
 import com.flixclusive.provider.app.nightjar.sync.Playback
+import com.flixclusive.provider.app.nightjar.sync.about
 import com.flixclusive.provider.app.nightjar.sync.toPartyMedia
 import com.flixclusive.provider.app.nightjar.title.RoomTitles
 import kotlinx.coroutines.flow.Flow
@@ -46,6 +48,8 @@ internal class HostScreen(
 
         return media.toPartyMedia(episode, player.duration.coerceAtLeast(0))
     }
+
+    fun about(): About? = metadata()?.about(uiState().get("getCurrentEpisode") as Episode?)
 
     fun playback() =
         Playback(

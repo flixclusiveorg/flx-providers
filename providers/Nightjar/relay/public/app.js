@@ -1,0 +1,386 @@
+import { fillAbout, icon, tabTitle } from "./about.js";
+import { FullscreenChat } from "./fullscreen.js";
+import { label, Party } from "./party.js";
+import { Player } from "./player.js";
+import { Session } from "./session.js";
+import { host } from "./sync.js";
+
+const EMOJI = ["❤️", "😂", "😮", "😢", "🔥", "👏"];
+const CODE = /^#?([A-HJ-NP-Z2-9]{6})$/i;
+const NAME = "nightjar-name";
+const PANEL = "nightjar-panel";
+const NOTE_MS = 3_500;
+const CONFIRM_MS = 3_000;
+const MAX_LINES = 200;
+
+const INFO = `<svg viewBox="0 0 24 24" fill="currentColor">${document.getElementById("i-info").innerHTML}</svg>`;
+
+const $ = (id) => document.getElementById(id);
+const element = (tag, className, text) => Object.assign(document.createElement(tag), { className, textContent: text ?? "" });
+
+let code = null;
+
+openLobby();
+window.addEventListener("hashchange", () => location.reload());
+
+async function openLobby() {
+  code = CODE.exec(location.hash)?.[1].toUpperCase() ?? null;
+  $("lobby").hidden = false;
+  if (!code) {
+    $("lobby-title").textContent = "Watch together, in sync";
+    $("lobby-detail").textContent = "Enter the code of a party on this relay.";
+    $("code").hidden = false;
+    return;
+  }
+
+  const party = await preview();
+  if (party === null) return refuse("This party has ended", "Ask the host for a new invite.");
+  if (party?.isFull && !sessionStorage.getItem(code)) return refuse("This party is full", "Someone has to leave before you can join.");
+
+  const others = (party?.members ?? 0) - 1;
+  $("lobby-title").textContent = !party?.host
+    ? "You're invited to a party"
+    : party.media
+      ? `${party.host} is watching ${label(party.media)}`
+      : `${party.host} is about to pick something`;
+  $("lobby-detail").textContent = others > 0 ? `with ${others} other${others > 1 ? "s" : ""}` : "";
+
+  const isPhone = /Android/i.test(navigator.userAgent);
+  $("handoff").hidden = !isPhone;
+  $("join").hidden = isPhone;
+  $("name").value = localStorage.getItem(NAME) ?? "";
+  if (!isPhone) $("name").focus();
+}
+
+/** Null when there is no such party, undefined when the relay did not say. */
+async function preview() {
+  try {
+    const response = await fetch(`/rooms/${code}`);
+    return response.ok ? await response.json() : response.status === 404 ? null : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function refuse(title, detail) {
+  $("lobby-title").textContent = title;
+  $("lobby-detail").textContent = detail;
+}
+
+$("code").addEventListener("submit", (event) => {
+  event.preventDefault();
+  location.hash = $("code-input").value.toUpperCase();
+});
+
+$("copy").addEventListener("click", async () => {
+  await navigator.clipboard.writeText(location.href);
+  $("copy").lastElementChild.textContent = "Invite copied";
+});
+
+$("stay").addEventListener("click", () => {
+  $("handoff").hidden = true;
+  $("join").hidden = false;
+  $("name").focus();
+});
+
+$("join").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const name = $("name").value.trim();
+  localStorage.setItem(NAME, name);
+  $("lobby").hidden = true;
+  $("room").hidden = false;
+  enter(name || "Guest");
+});
+
+function enter(name) {
+  // Kept for this tab, so a refresh comes back as the same person.
+  const key = sessionStorage.getItem(code) ?? crypto.randomUUID();
+  sessionStorage.setItem(code, key);
+
+  const query = new URLSearchParams({ key, name, web: "1" });
+  const address = `${location.origin.replace(/^http/, "ws")}/rooms/${code}?${query}`;
+  const session = new Session(() => new WebSocket(address));
+  const player = new Player($("player"));
+  const party = new Party(session, player);
+  const fullscreen = new FullscreenChat(player.element, (text) => session.send({ type: "chat", text }));
+  let unread = 0;
+  let lastName = null;
+  let noteTimer = null;
+  let current = null;
+  let leaveTimer = null;
+
+  session.addEventListener("room", ({ detail: notice }) => {
+    if (!session.room) return;
+    showMembers(session.room);
+    showTitle();
+    if (notice) tell(describe(notice, session.room));
+  });
+
+  session.addEventListener("chat", ({ detail: { memberId, name, text } }) => {
+    const isMine = memberId === session.room?.you;
+    const line = element("li", isMine ? "mine" : "");
+    if (!isMine && lastName !== memberId) line.append(element("span", "name", name));
+    line.append(element("span", "text", text));
+    lastName = memberId;
+    addLine(line);
+    fullscreen.add(name, text);
+    if ((document.hidden || $("party").hidden) && !isMine) showUnread(unread + 1);
+  });
+
+  session.addEventListener("react", ({ detail: { emoji, name } }) => float(`${emoji} ${name}`, player.element));
+
+  session.addEventListener("end", ({ detail: reason }) => {
+    party.stop();
+    clearTimeout(leaveTimer);
+    player.clear();
+    if (document.fullscreenElement) document.exitFullscreen();
+    if (reason === null) sessionStorage.removeItem(code);
+    $("room").hidden = true;
+    $("lobby").hidden = false;
+    $("join").hidden = true;
+    $("about").close();
+    document.title = "Nightjar";
+    refuse(reason ?? "You left the party", "Reload the page to join again.");
+  });
+
+  player.addEventListener("nosubtitle", () => note("Those subtitles did not load. Try others."));
+  party.addEventListener("announce", ({ detail }) => note(detail));
+  party.addEventListener("status", ({ detail: status }) => {
+    if (JSON.stringify(status) === JSON.stringify(current)) return;
+    // Only worth saying once. The rest stay for as long as they hold.
+    const isTold = status?.isCalm;
+    current = status;
+    if (isTold) note(status.text);
+    showStatus(status);
+  });
+
+  $("status-action").addEventListener("click", () => {
+    if (current?.action === "retry") party.ask();
+    if (current?.action === "play") {
+      player.isBlocked = false;
+      party.step();
+    }
+  });
+  // An icon next to others is easy to hit by mistake, so leaving takes a second tap.
+  $("leave").addEventListener("click", () => {
+    if (leaveTimer) return session.leave();
+    leaveTimer = setTimeout(() => {
+      leaveTimer = null;
+      showTitle();
+    }, CONFIRM_MS);
+    showTitle();
+  });
+  $("share").addEventListener("click", async () => {
+    try {
+      if (navigator.share && matchMedia("(pointer: coarse)").matches) return await navigator.share({ url: location.href });
+      await navigator.clipboard.writeText(location.href);
+      note("Invite copied");
+    } catch {
+      // Closed without sharing.
+    }
+  });
+
+  const openAbout = () => {
+    if (!party.about || !session.room?.media) return;
+    fillAbout($("about"), session.room.media, party.about);
+    $("about").showModal();
+  };
+  $("title").addEventListener("click", openAbout);
+  $("about-close").addEventListener("click", () => $("about").close());
+  $("about").addEventListener("click", ({ target }) => target === $("about") && $("about").close());
+  // Else the player takes them as its shortcuts.
+  $("about").addEventListener("keydown", (event) => event.stopPropagation());
+  party.addEventListener("about", () => {
+    $("title").disabled = !party.about;
+    if (!party.about) {
+      $("about").close();
+      player.element.removeControl("about");
+    } else {
+      player.element.addControl({ id: "about", label: "About this title", icon: INFO, onSelect: openAbout });
+    }
+  });
+
+  $("write").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const text = $("message").value.trim();
+    if (text) session.send({ type: "chat", text });
+    $("message").value = "";
+    $("send").disabled = true;
+  });
+  $("message").addEventListener("input", () => ($("send").disabled = !$("message").value.trim()));
+  // Keeps the keyboard of a phone open.
+  $("send").addEventListener("pointerdown", (event) => event.preventDefault());
+  $("send").addEventListener("mousedown", (event) => event.preventDefault());
+  // Safari on a phone lays its keyboard over the page instead of making room.
+  window.visualViewport?.addEventListener("resize", () => {
+    if (visualViewport.scale !== 1) return;
+    $("room").style.height = `${visualViewport.height}px`;
+    window.scrollTo(0, 0);
+  });
+  for (const emoji of EMOJI) {
+    const button = Object.assign(element("button", "", emoji), { type: "button", ariaLabel: `React ${emoji}` });
+    button.addEventListener("click", () => session.send({ type: "react", emoji }));
+    $("reactions").append(button);
+  }
+  document.addEventListener("visibilitychange", () => !document.hidden && !$("party").hidden && showUnread(0));
+  $("hide-party").addEventListener("click", () => showPanel(false));
+  $("show-party").addEventListener("click", () => showPanel(true));
+  showPanel(localStorage.getItem(PANEL) !== "hidden");
+
+  function showPanel(isShown) {
+    localStorage.setItem(PANEL, isShown ? "shown" : "hidden");
+    const hadFocus = $("party").contains(document.activeElement) || document.activeElement === $("show-party");
+    $("party").hidden = !isShown;
+    $("show-party").hidden = isShown;
+    $("room").classList.toggle("wide", !isShown);
+    fullscreen.setPanelHidden(!isShown);
+    if (isShown) showUnread(0);
+    // On a phone that would open the keyboard.
+    if (hadFocus) $(!isShown ? "show-party" : matchMedia("(pointer: coarse)").matches ? "hide-party" : "message").focus();
+  }
+
+  function showTitle() {
+    if (!session.room) return;
+    const { media } = session.room;
+    const isAsking = leaveTimer !== null;
+    $("leave").classList.toggle("asking", isAsking);
+    $("title").title = media ? label(media) : "";
+    $("title-text").textContent = isAsking ? "Tap again to leave" : media ? label(media) : `${host(session.room)?.name ?? "The"} party`;
+    document.title = `${unread ? `(${unread}) ` : ""}${tabTitle(media)}`;
+  }
+
+  function tell(text) {
+    lastName = null;
+    addLine(element("li", "notice", text));
+    fullscreen.add(null, text);
+  }
+
+  function note(text) {
+    $("note").textContent = text;
+    $("note").hidden = false;
+    clearTimeout(noteTimer);
+    noteTimer = setTimeout(() => ($("note").hidden = !current?.isQuiet || current.isCalm), NOTE_MS);
+  }
+
+  // Quiet ones sit in a corner, because there is a picture to look at.
+  function showStatus(status) {
+    const isFull = status !== null && !status.isQuiet;
+    $("status").hidden = !isFull;
+    if (isFull) {
+      $("status").classList.toggle("busy", status.isBusy === true);
+      $("status-text").textContent = status.text;
+      $("status-hint").textContent = status.hint ?? "";
+      $("status-action").hidden = !status.action;
+      $("status-action").replaceChildren(...(status.action === "play" ? [icon("play"), "Play"] : ["Try again"]));
+      $("note").hidden = true;
+    } else if (status && !status.isCalm) {
+      clearTimeout(noteTimer);
+      $("note").textContent = status.text;
+      $("note").hidden = false;
+    } else if (!status) {
+      $("note").hidden = true;
+    }
+  }
+
+  function showUnread(count) {
+    unread = count;
+    $("unread").textContent = count;
+    $("unread").hidden = !count;
+    showTitle();
+  }
+}
+
+function showMembers(room) {
+  $("members").replaceChildren(
+    ...room.members.map((member) => {
+      const row = element("li", [member.isWatching && "watching", !member.isOnline && "offline"].filter(Boolean).join(" "));
+      const isHost = member.id === room.hostId && !member.isWeb;
+      const face = element("span", "face", member.name.slice(0, 1).toUpperCase());
+      if (isHost) {
+        const star = element("span", "star");
+        star.append(icon("star"));
+        face.append(star);
+      }
+      const state = !member.isOnline ? "offline" : member.isWatching ? "watching" : "not watching yet";
+      row.title = [member.name, isHost && "host", member.isWeb && "in a browser", state].filter(Boolean).join(", ");
+      row.append(face, element("span", "who", member.id === room.you ? "You" : member.name));
+      if (member.isWeb) row.append(element("span", "role", "Browser"));
+      return row;
+    }),
+  );
+}
+
+// Also when the keyboard or a new layout takes some of its height.
+let isAtEnd = true;
+const toEnd = () => isAtEnd && ($("chat").scrollTop = $("chat").scrollHeight);
+new ResizeObserver(toEnd).observe($("chat"));
+$("chat").addEventListener("scroll", ({ target }) => (isAtEnd = target.scrollHeight - target.scrollTop - target.clientHeight < 60));
+
+function addLine(line) {
+  const chat = $("chat");
+  chat.append(line);
+  if (chat.children.length > MAX_LINES) chat.firstElementChild.remove();
+  toEnd();
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  line.animate([{ opacity: 0, transform: "translateY(16px)" }, {}], { duration: 350, easing: "cubic-bezier(0.05, 0.7, 0.1, 1)" });
+}
+
+// The page is out of sight in fullscreen, but whatever is inside the fullscreen element is not.
+function float(text, player) {
+  const parent = document.fullscreenElement === null ? $("floats") : (player.shadowRoot ?? player);
+  const area = $("stage").getBoundingClientRect();
+  const width = document.fullscreenElement === null ? area.width : innerWidth;
+  const bubble = element("div", "", text);
+  Object.assign(bubble.style, {
+    position: "fixed",
+    left: `${area.left + width * (0.6 + Math.random() * 0.3)}px`,
+    bottom: "90px",
+    font: "600 22px system-ui, sans-serif",
+    color: "#eae6f5",
+    textShadow: "0 1px 6px rgb(0 0 0 / .8)",
+    pointerEvents: "none",
+    zIndex: 2147483647,
+  });
+  parent.append(bubble);
+  const isCalm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const frames = isCalm
+    ? [{ opacity: 1 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }]
+    : [
+        { transform: "scale(0)", opacity: 1 },
+        { transform: "scale(1)", opacity: 1, offset: 0.1 },
+        { transform: "translateY(-40vh)", opacity: 0 },
+      ];
+  bubble.animate(frames, { duration: 3_000, easing: "ease-out" }).finished.finally(() => bubble.remove());
+}
+
+function describe({ kind, memberId, name }, room) {
+  switch (kind) {
+    case "paused":
+      return `${name} paused`;
+    case "resumed":
+      return `${name} pressed play`;
+    case "seeked":
+      return `${name} jumped to ${clock(room.positionMs)}`;
+    case "speed":
+      return `${name} set the speed to ${room.speed}x`;
+    case "media":
+      return `${name} put on ${label(room.media)}`;
+    case "locked":
+      return `${name} locked the controls`;
+    case "unlocked":
+      return `${name} unlocked the controls`;
+    case "host":
+      return memberId === room.you ? "You are the host now" : `${name} is the host now`;
+    case "kicked":
+      return `${name} was removed`;
+    default:
+      return `${name} ${kind}`;
+  }
+}
+
+function clock(ms) {
+  const seconds = Math.floor(ms / 1000);
+  const [h, m, s] = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60];
+  const tail = `${String(m).padStart(h ? 2 : 1, "0")}:${String(s).padStart(2, "0")}`;
+  return h ? `${h}:${tail}` : tail;
+}

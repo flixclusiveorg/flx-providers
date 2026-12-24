@@ -24,6 +24,12 @@ internal class TitleOpener(
 ) {
     private var opening: Job? = null
 
+    val isOpening: Boolean
+        get() {
+            val activity = HostPlayerLocator.resumedActivity() ?: return false
+            return opening?.isActive == true || HostApp(activity).isOpening
+        }
+
     fun open() {
         opening?.cancel()
         opening =

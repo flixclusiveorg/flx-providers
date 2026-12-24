@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <meta name="referrer" content="no-referrer" />
+    <!-- The player would load a font from Google. -->
+    <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; object-src 'none'; base-uri 'none'" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#0c0a11" />
+    <title>Nightjar</title>
+    <link rel="icon" href="/icon.png" />
+    <link rel="stylesheet" href="/style.css" />
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <!-- Material Icons by Google, Apache License 2.0. The same ones as PartyIcon in Icons.kt. -->
+    <svg hidden>
+      <symbol id="i-person" viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" /></symbol>
+      <symbol id="i-link" viewBox="0 0 24 24"><path d="M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z" /></symbol>
+      <symbol id="i-join" viewBox="0 0 24 24"><path d="M15 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm-9-2V7H4v3H1v2h3v3h2v-3h3v-2H6zm9 4c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" /></symbol>
+      <symbol id="i-share" viewBox="0 0 24 24"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92s2.92-1.31 2.92-2.92-1.31-2.92-2.92-2.92z" /></symbol>
+      <symbol id="i-leave" viewBox="0 0 24 24"><path d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z" /></symbol>
+      <symbol id="i-close" viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" /></symbol>
+      <symbol id="i-send" viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z" /></symbol>
+      <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z" /></symbol>
+      <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></symbol>
+      <symbol id="i-info" viewBox="0 0 24 24"><path d="M11 7h2v2h-2zm0 4h2v6h-2zm1-9C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z" /></symbol>
+    </svg>
+
+    <main id="lobby" hidden>
+      <div class="screen">
+        <img class="bird" src="/icon.png" alt="" width="72" height="72" />
+        <h1 id="lobby-title">Looking for the party…</h1>
+        <p id="lobby-detail"></p>
+      </div>
+
+      <section id="handoff" hidden>
+        <button id="copy" class="primary" type="button"><svg aria-hidden="true"><use href="#i-link" /></svg><span>Copy invite for the app</span></button>
+        <p>In Flixclusive, open the Nightjar settings and paste it under Join a party.</p>
+        <button id="stay" type="button"><svg aria-hidden="true"><use href="#i-play" /></svg>Watch here instead</button>
+      </section>
+
+      <form id="join" hidden>
+        <div class="field">
+          <svg aria-hidden="true"><use href="#i-person" /></svg>
+          <input id="name" name="name" aria-label="Your name" maxlength="24" placeholder="Your name" autocomplete="nickname" enterkeyhint="go" />
+        </div>
+        <button class="primary"><svg aria-hidden="true"><use href="#i-join" /></svg>Join</button>
+      </form>
+
+      <form id="code" hidden>
+        <div class="field">
+          <svg aria-hidden="true"><use href="#i-link" /></svg>
+          <input id="code-input" aria-label="Party code" maxlength="6" placeholder="Party code" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" required pattern="[A-HJ-NP-Za-hj-np-z2-9]{6}" title="Six letters and digits" />
+        </div>
+        <button class="primary">Find party</button>
+      </form>
+    </main>
+
+    <div id="room" hidden>
+      <main id="stage">
+        <div id="player"></div>
+        <div id="status" role="status" hidden>
+          <img class="bird" src="/icon.png" alt="" width="72" height="72" />
+          <p id="status-text"></p>
+          <p id="status-hint"></p>
+          <button id="status-action" class="primary" type="button"></button>
+        </div>
+        <div id="note" role="status" hidden></div>
+        <button id="show-party" type="button" aria-label="Show the chat" title="Show the chat" aria-controls="party" hidden>
+          <img src="/icon.png" alt="" width="34" height="34" />
+          <span id="unread" hidden></span>
+        </button>
+      </main>
+
+      <aside id="party" aria-label="Party">
+        <header>
+          <h1><button id="title" type="button" aria-haspopup="dialog" disabled><span id="title-text">Nightjar</span><svg aria-hidden="true"><use href="#i-info" /></svg></button></h1>
+          <button id="share" class="icon" type="button" aria-label="Share invite" title="Share invite"><svg aria-hidden="true"><use href="#i-share" /></svg></button>
+          <button id="leave" class="icon" type="button" aria-label="Leave the party" title="Leave the party"><svg aria-hidden="true"><use href="#i-leave" /></svg></button>
+          <button id="hide-party" class="icon" type="button" aria-label="Hide the chat" title="Hide the chat" aria-controls="party"><svg aria-hidden="true"><use href="#i-close" /></svg></button>
+        </header>
+        <ul id="members" aria-label="Members"></ul>
+        <ol id="chat" aria-label="Chat" aria-live="polite" tabindex="0"></ol>
+        <div id="reactions" role="group" aria-label="Reactions"></div>
+        <form id="write">
+          <input id="message" aria-label="Message" placeholder="Message" maxlength="300" autocomplete="off" enterkeyhint="send" />
+          <button id="send" class="icon primary" aria-label="Send" disabled><svg aria-hidden="true"><use href="#i-send" /></svg></button>
+        </form>
+      </aside>
+      <div id="floats" aria-hidden="true"></div>
+    </div>
+
+    <dialog id="about" aria-labelledby="about-title">
+      <button id="about-close" class="icon" type="button" aria-label="Close"><svg aria-hidden="true"><use href="#i-close" /></svg></button>
+      <div class="sheet"></div>
+    </dialog>
+  </body>
+</html>

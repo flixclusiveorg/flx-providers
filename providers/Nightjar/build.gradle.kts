@@ -25,6 +25,7 @@ dependencies {
     compileOnly(libs.datastore)
 
     implementation(libs.kotlinx.serialization.json)
+    implementation(libs.zxing.core)
 
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.compose.activity)
@@ -56,13 +57,22 @@ flxProvider {
     description = "Watch in sync with friends, with chat and reactions."
 
     changelog = """
+        ## 0.0.2
+        - Friends can watch in a browser, on a computer or a phone. The invite is now a link that opens there.
+        - Hosts MUST deploy their relay again for this. Guests on the app are not affected.
+        - Link sharing turns on by itself when a guest joins from a browser.
+        - The room shows a QR code of the invite.
+        - Browser guests can read about the title that is on.
+        - The settings look like the web page.
+        - A new title starts for everyone together, once each player is ready.
+
         ## 0.0.1
         - Initial release
     """.trimIndent()
 
     versionMajor = 0
     versionMinor = 0
-    versionPatch = 1
+    versionPatch = 2
     versionBuild = 0
 
     iconUrl = "https://i.imgur.com/1EOOWvn.png"

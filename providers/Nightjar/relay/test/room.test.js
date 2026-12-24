@@ -152,7 +152,7 @@ test("the room does not wait for someone who left the player or dropped", () => 
   room.disconnect("ben", 1000);
   assert.deepEqual(room.snapshot(1000).waiting, []);
   room.join("ben", "ben", 2000);
-  room.apply("ben", { type: "presence", isWatching: false, isBuffering: true }, 2000);
+  room.apply("ben", { type: "presence", isWatching: false, isBuffering: false }, 2000);
   assert.deepEqual(room.snapshot(2000).waiting, []);
 });
 
@@ -162,6 +162,44 @@ test("the clock stops while nobody is watching", () => {
   assert.equal(room.snapshot(60_000).positionMs, 2000);
   room.apply("ana", { type: "presence", isWatching: true, isBuffering: false }, 60_000);
   assert.equal(room.snapshot(61_000).positionMs, 3000);
+});
+
+const opening = { type: "presence", isWatching: false, isBuffering: true };
+const ready = { type: "presence", isWatching: true, isBuffering: false };
+const put = { type: "media", media: EPISODE, playing: true, positionMs: 1000 };
+
+test("a new title starts once the host and the browsers have it open", () => {
+  const room = party("ana");
+  room.join("web", "web", 0, true);
+  room.apply("ana", put, 0);
+  assert.deepEqual(room.snapshot(0).waiting, ["ana", "web"]);
+  room.apply("web", opening, 100);
+  room.apply("web", ready, 2000);
+  assert.equal(room.snapshot(5000).positionMs, 1000);
+  room.apply("ana", ready, 6000);
+  assert.equal(room.snapshot(7000).positionMs, 2000);
+});
+
+test("a new title waits for an app guest who is opening it, up to the limit", () => {
+  const room = party("ana", "ben");
+  room.apply("ana", put, 0);
+  room.apply("ben", opening, 200);
+  room.apply("ana", ready, 300);
+  assert.equal(room.snapshot(9000).positionMs, 1000);
+  room.tick(200 + STALL_MS);
+  assert.equal(room.snapshot(1200 + STALL_MS).positionMs, 2000);
+});
+
+test("nobody waits for a browser without a link, or for someone who joins later", () => {
+  const room = party("ana");
+  room.join("web", "web", 0, true);
+  room.apply("ana", put, 0);
+  room.apply("web", { ...opening, isBuffering: false }, 100);
+  room.apply("ana", ready, 200);
+  assert.deepEqual(room.snapshot(200).waiting, []);
+  room.join("late", "late", STALL_MS + 1000, true);
+  room.apply("late", opening, STALL_MS + 1000);
+  assert.deepEqual(room.snapshot(STALL_MS + 1000).waiting, []);
 });
 
 test("an unchanged presence is not broadcast", () => {
@@ -215,6 +253,7 @@ test("only the host is asked for a link, and only the asker gets it", () => {
       url: "https://a.b/c.mkv",
       headers: { Referer: "x" },
       subtitles: [{ label: "English", url: "https://a.b/en.vtt" }],
+      about: null,
     },
   });
   assert.equal(room.apply("cy", offer, 0), null);
@@ -224,9 +263,94 @@ test("only the host is asked for a link, and only the asker gets it", () => {
   assert.equal(JSON.stringify(room).includes("a.b"), false);
 });
 
+test("the host can send a browser guest a subtitle that refuses the relay", () => {
+  const room = watching("ana", "ben");
+  room.join("web", "web", 0, true);
+  const url = "https://a.b/en.vtt";
+  assert.deepEqual(room.apply("web", { type: "askSubtitle", url }, 0), { to: "ana", event: { type: "askSubtitle", memberId: "web", url } });
+  assert.equal(room.apply("web", { type: "askSubtitle", url: "file:///x" }, 0), null);
+  assert.equal(room.apply("ben", { type: "askSubtitle", url }, 0), null);
+
+  const file = { type: "subtitle", memberId: "web", url, data: btoa("WEBVTT\r\n\r\n00:01.000 --> 00:02.000\r\nHi") };
+  const sent = room.apply("ana", file, 0);
+  assert.deepEqual(sent, { to: "web", event: { type: "subtitle", url, text: "WEBVTT\n\n00:00:01,000 --> 00:00:02,000\nHi" } });
+  assert.equal(room.apply("ana", { ...file, data: null }, 0).event.text, null);
+  assert.equal(room.apply("ana", { ...file, data: "%" }, 0).event.text, null);
+  assert.equal(room.apply("ben", file, 0), null);
+  assert.equal(JSON.stringify(room).includes("a.b"), false);
+});
+
 test("the room remembers which provider the title came from", () => {
   const room = party("ana");
   room.apply("ana", { type: "media", media: { ...EPISODE, mediaId: "70523", providerId: "tmdb" }, playing: true }, 0);
   const { mediaId, providerId } = room.snapshot(0).media;
   assert.deepEqual([mediaId, providerId], ["70523", "tmdb"]);
+});
+
+test("a browser never takes over while someone on the app is left", () => {
+  const room = party("ana");
+  room.join("web", "web", 0, true);
+  room.join("ben", "ben", 0);
+  assert.equal(room.apply("ana", { type: "host", memberId: "web" }, 0), null);
+  room.disconnect("ben", 0);
+  room.apply("ana", { type: "leave" }, 0);
+  assert.equal(room.snapshot(0).hostId, "ben");
+});
+
+test("someone on the app takes over from a browser that was left alone", () => {
+  const room = party("ana");
+  room.join("web", "web", 0, true);
+  room.apply("ana", { type: "leave" }, 0);
+  assert.equal(room.snapshot(0).hostId, "web");
+  room.join("ben", "ben", 0);
+  assert.equal(room.snapshot(0).hostId, "ben");
+});
+
+test("members say whether they are in a browser", () => {
+  const room = party("ana");
+  room.join("web", "web", 0, true);
+  assert.deepEqual(room.snapshot(0).members.map((m) => m.isWeb), [false, true]);
+});
+
+test("a preview names only the host", () => {
+  const room = watching("ana", "ben");
+  room.disconnect("ben", 0);
+  assert.deepEqual(room.preview(), {
+    host: "ana",
+    media: { title: "Dark", year: null, season: 1, episode: 2 },
+    members: 1,
+    isFull: false,
+  });
+});
+
+test("a link comes with the title's details, without anything the page must not load", () => {
+  const room = party("ana", "ben");
+  const about = {
+    overview: "x".repeat(3000),
+    rating: 8.4,
+    genres: ["Drama", 3],
+    poster: "https://a.b/p.jpg",
+    logo: "javascript:alert(1)",
+    cast: [{ name: "Louis", character: "Jonas" }, { character: "nobody" }],
+    episode: { title: "Lies", image: "http://a.b/e.jpg" },
+  };
+  const { event } = room.apply("ana", { type: "offer", memberId: "ben", about }, 0);
+  assert.equal(event.url, null);
+  assert.equal(event.about.overview.length, 2000);
+  assert.deepEqual(
+    { ...event.about, overview: null },
+    {
+      overview: null,
+      tagline: null,
+      certification: null,
+      rating: 8.4,
+      runtime: null,
+      genres: ["Drama"],
+      poster: "https://a.b/p.jpg",
+      backdrop: null,
+      logo: null,
+      cast: [{ name: "Louis", character: "Jonas", image: null }],
+      episode: { title: "Lies", overview: null, image: null, runtime: null },
+    },
+  );
 });

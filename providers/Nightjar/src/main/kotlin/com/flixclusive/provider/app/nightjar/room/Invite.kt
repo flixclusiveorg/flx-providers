@@ -12,6 +12,9 @@ internal data class Invite(
     val relay: String,
     val code: String,
 ) {
+    /** Opens the party in a browser. The app reads it as an invite too. */
+    val link get() = "https://$relay/#$code"
+
     override fun toString() = "$relay#$code"
 
     companion object {

@@ -1,9 +1,11 @@
 import { DurableObject } from "cloudflare:workers";
 import { Room } from "./room.js";
+import { createPass, newKey, stream, subtitleHeaders } from "./stream.js";
 
 const PATH = /^\/rooms\/([A-HJ-NP-Z2-9]{6})$/;
 const KEY = /^[0-9a-f-]{36}$/;
 const MAX_MESSAGE = 32_768; // A stream link can come with many subtitles.
+const MAX_FILE = 1_000_000; // The host can send a guest a subtitle file.
 const BURST = 30;
 const PER_SECOND = 5;
 
@@ -14,17 +16,29 @@ const REPLACED = 4000;
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (url.pathname === "/") return Response.json({ service: "nightjar", version: 1 });
+    const room = (code) => env.ROOMS.get(env.ROOMS.idFromName(code));
+
+    // The app asks the same address whether this is a relay.
+    if (url.pathname === "/") {
+      const isBrowser = request.headers.get("Accept")?.includes("text/html");
+      return isBrowser ? env.ASSETS.fetch(request) : Response.json({ service: "nightjar", version: 2 });
+    }
+    if (/^\/(stream|subtitle)\//.test(url.pathname)) return stream(request, (code) => room(code).streamKey());
 
     const code = PATH.exec(url.pathname)?.[1];
-    if (!code || !KEY.test(url.searchParams.get("key") ?? "")) return new Response("Not found", { status: 404 });
-    if (request.headers.get("Upgrade") !== "websocket") return new Response("Expected a WebSocket", { status: 426 });
-    return env.ROOMS.get(env.ROOMS.idFromName(code)).fetch(request);
+    if (!code) return new Response("Not found", { status: 404 });
+    if (request.headers.get("Upgrade") !== "websocket") {
+      const preview = await room(code).preview();
+      return preview ? Response.json(preview) : new Response("Not found", { status: 404 });
+    }
+    if (!KEY.test(url.searchParams.get("key") ?? "")) return new Response("Not found", { status: 404 });
+    return room(code).fetch(request);
   },
 };
 
 export class RoomObject extends DurableObject {
   #room = null;
+  #stream = null;
   #budgets = new WeakMap();
 
   constructor(ctx, env) {
@@ -32,11 +46,22 @@ export class RoomObject extends DurableObject {
     ctx.blockConcurrencyWhile(async () => {
       const saved = await ctx.storage.get("room");
       if (saved) this.#room = new Room(saved);
+      this.#stream = (await ctx.storage.get("stream")) ?? null;
     });
+    // Browsers cannot send pings of their own, and this does not wake the room.
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
+  }
+
+  preview() {
+    return this.#room && !this.#room.isExpired(Date.now()) ? this.#room.preview() : null;
+  }
+
+  streamKey() {
+    return this.#stream?.key ?? null;
   }
 
   async fetch(request) {
-    const query = new URL(request.url).searchParams;
+    const { pathname, searchParams: query } = new URL(request.url);
     const id = await memberId(query.get("key"));
     const now = Date.now();
     const { 0: client, 1: server } = new WebSocketPair();
@@ -46,6 +71,11 @@ export class RoomObject extends DurableObject {
       server.accept();
       server.close(CLOSE[refusal], refusal);
       return new Response(null, { status: 101, webSocket: client });
+    }
+
+    if (!this.#stream && this.#room.isWeb(id)) {
+      this.#stream = { code: PATH.exec(pathname)[1], key: newKey() };
+      await this.ctx.storage.put("stream", this.#stream);
     }
 
     const previous = this.ctx.getWebSockets(id);
@@ -60,15 +90,16 @@ export class RoomObject extends DurableObject {
 
   async webSocketMessage(socket, text) {
     if (!this.#room) return;
-    if (typeof text !== "string" || text.length > MAX_MESSAGE || !this.#spend(socket)) {
+    const [id] = this.ctx.getTags(socket);
+    const limit = id === this.#room.hostId ? MAX_FILE : MAX_MESSAGE;
+    if (typeof text !== "string" || text.length > limit || !this.#spend(socket)) {
       return socket.close(1008, "too much");
     }
 
-    const [id] = this.ctx.getTags(socket);
     const now = Date.now();
     const result = this.#room.apply(id, parse(text), now);
     if (!result) return;
-    if (result.event) return this.#send(result.event, result.to);
+    if (result.event) return this.#send(await this.#withPass(result, now), result.to);
 
     if (result.kicked) this.ctx.getWebSockets(result.kicked).forEach((s) => s.close(CLOSE.kicked, "kicked"));
     await this.#save();
@@ -96,6 +127,7 @@ export class RoomObject extends DurableObject {
     const now = Date.now();
     if (this.#room.isExpired(now)) {
       this.#room = null;
+      this.#stream = null;
       await this.ctx.storage.deleteAll();
       return;
     }
@@ -106,11 +138,23 @@ export class RoomObject extends DurableObject {
 
   #admit(id, query, now) {
     if (this.#room?.isExpired(now)) this.#room = null;
-    const isCreating = query.get("create") === "1";
+    const isWeb = query.get("web") === "1";
+    const isCreating = query.get("create") === "1" && !isWeb;
     if (!this.#room && !isCreating) return "missing";
     if (this.#room && isCreating && !this.#room.has(id)) return "taken";
     this.#room ??= new Room();
-    return this.#room.join(id, query.get("name"), now);
+    return this.#room.join(id, query.get("name"), now, isWeb);
+  }
+
+  // Browsers may not send a stream's headers themselves, or read it from another site.
+  async #withPass({ event, to }, now) {
+    if (event.type !== "offer" || !event.url || !this.#stream || !this.#room.isWeb(to)) return event;
+    const { code, key } = this.#stream;
+    return {
+      ...event,
+      pass: await createPass(code, key, event.headers, now),
+      subtitlePass: await createPass(code, key, subtitleHeaders(event.headers), now),
+    };
   }
 
   async #save() {

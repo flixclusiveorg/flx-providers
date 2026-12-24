@@ -30,12 +30,35 @@ internal data class PartyMedia(
 @Serializable
 internal data class PartySubtitle(val label: String, val url: String)
 
+/** What a browser guest can read about the title. The app shows its own. */
+@Serializable
+internal data class About(
+    val overview: String? = null,
+    val tagline: String? = null,
+    val certification: String? = null,
+    val rating: Double? = null,
+    val runtime: Int? = null,
+    val genres: List<String> = emptyList(),
+    val poster: String? = null,
+    val backdrop: String? = null,
+    val logo: String? = null,
+    val cast: List<Person> = emptyList(),
+    val episode: EpisodeAbout? = null,
+) {
+    @Serializable
+    data class Person(val name: String, val character: String? = null, val image: String? = null)
+
+    @Serializable
+    data class EpisodeAbout(val title: String? = null, val overview: String? = null, val image: String? = null, val runtime: Int? = null)
+}
+
 @Serializable
 internal data class Member(
     val id: String,
     val name: String,
     val isWatching: Boolean = false,
     val isOnline: Boolean = true,
+    val isWeb: Boolean = false,
 )
 
 @Serializable
@@ -73,6 +96,10 @@ internal sealed interface ServerMessage {
     @Serializable
     @SerialName("ask")
     data class Ask(val memberId: String, val season: Int? = null, val episode: Int? = null) : ServerMessage
+
+    @Serializable
+    @SerialName("askSubtitle")
+    data class AskSubtitle(val memberId: String, val url: String) : ServerMessage
 
     @Serializable
     @SerialName("offer")
@@ -128,7 +155,13 @@ internal sealed interface ClientMessage {
         val url: String?,
         val headers: Map<String, String>,
         val subtitles: List<PartySubtitle>,
+        val about: About? = null,
     ) : ClientMessage
+
+    /** `data` is the file in Base64, or null when it could not be fetched. */
+    @Serializable
+    @SerialName("subtitle")
+    data class Subtitle(val memberId: String, val url: String, val data: String?) : ClientMessage
 
     @Serializable
     @SerialName("host")

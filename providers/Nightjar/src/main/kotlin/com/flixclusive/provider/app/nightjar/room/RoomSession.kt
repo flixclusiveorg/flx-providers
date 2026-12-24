@@ -68,6 +68,9 @@ internal class RoomSession(
     private val _asks = MutableSharedFlow<ServerMessage.Ask>(extraBufferCapacity = 16)
     val asks = _asks.asSharedFlow()
 
+    private val _subtitleAsks = MutableSharedFlow<ServerMessage.AskSubtitle>(extraBufferCapacity = 16)
+    val subtitleAsks = _subtitleAsks.asSharedFlow()
+
     private val _offers = MutableSharedFlow<ServerMessage.Offer>(extraBufferCapacity = 16)
     val offers = _offers.asSharedFlow()
 
@@ -188,6 +191,7 @@ internal class RoomSession(
             }
             is ServerMessage.React -> _reactions.tryEmit(message)
             is ServerMessage.Ask -> _asks.tryEmit(message)
+            is ServerMessage.AskSubtitle -> _subtitleAsks.tryEmit(message)
             is ServerMessage.Offer -> _offers.tryEmit(message)
         }
     }

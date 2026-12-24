@@ -1,14 +1,12 @@
 package com.flixclusive.provider.app.nightjar.ui
 
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
@@ -45,35 +43,20 @@ private val darkColors =
         error = Color(Brand.error),
     )
 
-private val lightColors =
-    lightColorScheme(
-        primary = Color(0xFF5B3FC4),
-        onPrimary = Color.White,
-        background = Color(0xFFFBF9FF),
-        onBackground = Color(0xFF1B1824),
-        surface = Color(0xFFFBF9FF),
-        onSurface = Color(0xFF1B1824),
-        onSurfaceVariant = Color(0xFF494458),
-        surfaceContainerLow = Color(0xFFF2EEFC),
-        surfaceContainerHighest = Color(0xFFE2DBF5),
-        outline = Color(0xFF79738A),
-    )
-
+/** The look of the web page. It is dark there as well, whatever the app's theme is. */
 @Composable
-internal fun NightjarTheme(content: @Composable () -> Unit) {
-    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    MaterialTheme(
-        colorScheme = if (isDark) darkColors else lightColors,
-        typography = MaterialTheme.typography,
-        shapes = Shapes(medium = RoundedCornerShape(16.dp), large = RoundedCornerShape(24.dp)),
-        content = content,
-    )
-}
+internal fun NightjarTheme(content: @Composable () -> Unit) =
+    MaterialTheme(colorScheme = darkColors, typography = MaterialTheme.typography) {
+        CompositionLocalProvider(LocalContentColor provides darkColors.onSurface, content = content)
+    }
 
-internal val infoIcon by lazy { PartyIcon.INFO.toVector() }
+private val vectors = mutableMapOf<PartyIcon, ImageVector>()
 
-private fun PartyIcon.toVector(): ImageVector =
-    ImageVector
-        .Builder(name, 24.dp, 24.dp, 24f, 24f)
-        .addPath(addPathNodes(path), fill = SolidColor(Color.Black))
-        .build()
+internal val PartyIcon.vector: ImageVector
+    get() =
+        vectors.getOrPut(this) {
+            ImageVector
+                .Builder(name, 24.dp, 24.dp, 24f, 24f)
+                .addPath(addPathNodes(path), fill = SolidColor(Color.Black))
+                .build()
+        }

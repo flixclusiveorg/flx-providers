@@ -1,3 +1,5 @@
+import { toSrt } from "./subtitles.js";
+
 export const MAX_MEMBERS = 8;
 export const STALL_MS = 15_000;
 export const OFFLINE_MS = 30_000;
@@ -14,6 +16,7 @@ export class Room {
     this.hostId = null;
     this.isLocked = false;
     this.media = null;
+    this.mediaAt = null;
     this.playing = false;
     this.positionMs = 0;
     this.speed = 1;
@@ -26,7 +29,8 @@ export class Room {
     return this.members.some((m) => m.id === id);
   }
 
-  join(id, name, now) {
+  /** A browser has no link to share, so it only hosts when nobody else is left. */
+  join(id, name, now, isWeb = false) {
     if (this.banned.includes(id)) return "kicked";
     this.#settle(now);
 
@@ -38,12 +42,14 @@ export class Room {
       this.members.push({
         id,
         name: cleanName(name),
+        isWeb,
         isWatching: false,
         isBuffering: false,
         stalledSince: null,
         offlineSince: null,
       });
     }
+    if (!isWeb && this.#member(this.hostId)?.isWeb) this.hostId = id;
     this.hostId ??= id;
     this.emptySince = null;
     return null;
@@ -74,16 +80,24 @@ export class Room {
         const media = cleanMedia(message.media);
         if (!canControl || !media) return null;
         this.media = media;
+        this.mediaAt = now;
         this.playing = message.playing === true;
         this.positionMs = isPosition(message.positionMs) ? message.positionMs : 0;
+        // Those sure to open it. They have not said so yet, and a quick one would start the clock without the others.
+        for (const m of this.members) {
+          if (m.offlineSince !== null || !(m.isWeb || (m === member && !m.isWatching))) continue;
+          Object.assign(m, { isWatching: false, isBuffering: true, stalledSince: now });
+        }
         return notice("media");
       }
 
       case "presence": {
         const isWatching = message.isWatching === true;
-        const isBuffering = isWatching && message.isBuffering === true;
+        const isBuffering = message.isBuffering === true;
+        // Everyone starts a title together. Someone who opens it later does not hold up the room.
+        const holdsUp = isWatching || (this.mediaAt !== null && now < this.mediaAt + STALL_MS);
         if (member.isWatching === isWatching && member.isBuffering === isBuffering) return null;
-        if (member.isBuffering !== isBuffering) member.stalledSince = isBuffering ? now : null;
+        if (member.isBuffering !== isBuffering) member.stalledSince = isBuffering && holdsUp ? now : null;
         Object.assign(member, { isWatching, isBuffering });
         return {};
       }
@@ -118,8 +132,20 @@ export class Room {
             url: isLink(message.url) ? message.url : null,
             headers: texts(message.headers),
             subtitles: cleanSubtitles(message.subtitles),
+            about: cleanAbout(message.about),
           },
         };
+      }
+
+      // Some sites refuse the relay, but not the host.
+      case "askSubtitle":
+        if (isHost || !member.isWeb || !isLink(message.url)) return null;
+        return { to: this.hostId, event: { type: "askSubtitle", memberId: id, url: message.url } };
+
+      case "subtitle": {
+        const target = this.#member(message.memberId);
+        if (!isHost || !target?.isWeb || !isLink(message.url)) return null;
+        return { to: target.id, event: { type: "subtitle", url: message.url, text: readFile(message.data) } };
       }
 
       case "lock":
@@ -129,7 +155,7 @@ export class Room {
 
       case "host": {
         const next = this.#member(message.memberId);
-        if (!isHost || !next || next === member) return null;
+        if (!isHost || !next || next === member || next.isWeb) return null;
         this.hostId = next.id;
         return notice("host", next);
       }
@@ -192,13 +218,28 @@ export class Room {
       positionMs: this.#position(now),
       speed: this.speed,
       waiting: this.#waiting(),
-      members: this.members.map(({ id, name, isWatching, offlineSince }) => ({
+      members: this.members.map(({ id, name, isWeb, isWatching, offlineSince }) => ({
         id,
         name,
+        isWeb: isWeb === true,
         isWatching,
         isOnline: offlineSince === null,
       })),
     };
+  }
+
+  /** What someone with the invite may see before joining. */
+  preview() {
+    return {
+      host: this.#member(this.hostId)?.name ?? null,
+      media: this.media && { title: this.media.title, year: this.media.year, season: this.media.season, episode: this.media.episode },
+      members: this.members.filter((m) => m.offlineSince === null).length,
+      isFull: this.members.length >= MAX_MEMBERS,
+    };
+  }
+
+  isWeb(id) {
+    return this.#member(id)?.isWeb === true;
   }
 
   #control({ playing, positionMs, speed }, notice) {
@@ -224,8 +265,14 @@ export class Room {
 
   #remove(id, now) {
     this.members = this.members.filter((m) => m.id !== id);
-    if (this.hostId === id) this.hostId = (this.members.find((m) => m.offlineSince === null) ?? this.members[0])?.id ?? null;
+    if (this.hostId === id) this.hostId = this.#nextHost()?.id ?? null;
     this.#markEmpty(now);
+  }
+
+  #nextHost() {
+    const apps = this.members.filter((m) => !m.isWeb);
+    const candidates = apps.length ? apps : this.members;
+    return candidates.find((m) => m.offlineSince === null) ?? candidates[0];
   }
 
   #markEmpty(now) {
@@ -255,11 +302,48 @@ const isText = (value) => typeof value === "string" && value.length > 0;
 const isLink = (value) => isText(value) && /^https?:\/\//i.test(value);
 const integer = (value) => (Number.isInteger(value) ? value : null);
 const texts = (value) => Object.fromEntries(Object.entries(value ?? {}).filter(([, text]) => isText(text)));
+const list = (value) => (Array.isArray(value) ? value : []);
+const text = (value, limit) => (isText(value) ? value.slice(0, limit) : null);
+const image = (value) => (isText(value) && /^https:\/\//i.test(value) ? value : null);
 const cleanName = (name) => (name ?? "").trim().slice(0, MAX_NAME) || "Guest";
 
+function readFile(data) {
+  if (!isText(data)) return null;
+  try {
+    return toSrt(Uint8Array.from(atob(data), (char) => char.charCodeAt(0)));
+  } catch {
+    return null;
+  }
+}
+
 function cleanSubtitles(value) {
-  const list = Array.isArray(value) ? value : [];
-  return list.filter((s) => isText(s?.label) && isLink(s.url)).map(({ label, url }) => ({ label, url }));
+  return list(value)
+    .filter((s) => isText(s?.label) && isLink(s.url))
+    .map(({ label, url }) => ({ label, url }));
+}
+
+/** Shown to browser guests. The page inserts it as text, and loads the pictures itself. */
+function cleanAbout(about) {
+  if (typeof about !== "object" || about === null) return null;
+  const episode = about.episode;
+  return {
+    overview: text(about.overview, 2_000),
+    tagline: text(about.tagline, 300),
+    certification: text(about.certification, 20),
+    rating: Number.isFinite(about.rating) && about.rating > 0 ? about.rating : null,
+    runtime: integer(about.runtime),
+    genres: list(about.genres).filter(isText).slice(0, 8),
+    poster: image(about.poster),
+    backdrop: image(about.backdrop),
+    logo: image(about.logo),
+    cast: list(about.cast)
+      .filter((person) => isText(person?.name))
+      .slice(0, 12)
+      .map((person) => ({ name: text(person.name, 100), character: text(person.character, 100), image: image(person.image) })),
+    episode: episode
+      ? { title: text(episode.title, 200), overview: text(episode.overview, 1_000), image: image(episode.image), runtime: integer(episode.runtime) }
+      : null,
+  };
 }
 
 function cleanMedia(media) {

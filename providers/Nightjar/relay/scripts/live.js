@@ -1,13 +1,17 @@
 // Checks a running relay: node scripts/live.js [ws://localhost:8787]
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { createServer } from "node:http";
+import { relayPath } from "../public/route.js";
 
 const base = process.argv[2] ?? "ws://localhost:8787";
+const site = base.replace(/^ws/, "http");
+const isLocal = new URL(site).hostname === "localhost";
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const newCode = () => Array.from({ length: 6 }, () => ALPHABET[Math.floor(Math.random() * ALPHABET.length)]).join("");
 
-function connect(code, name, { key = randomUUID(), create = false } = {}) {
-  const socket = new WebSocket(`${base}/rooms/${code}?key=${key}&name=${name}${create ? "&create=1" : ""}`);
+function connect(code, name, { key = randomUUID(), create = false, web = false } = {}) {
+  const socket = new WebSocket(`${base}/rooms/${code}?key=${key}&name=${name}${create ? "&create=1" : ""}${web ? "&web=1" : ""}`);
   const inbox = [];
   const waiters = [];
   const closed = new Promise((resolve) => socket.addEventListener("close", (e) => resolve(e.code)));
@@ -30,7 +34,13 @@ function connect(code, name, { key = randomUUID(), create = false } = {}) {
 const isNotice = (kind) => (m) => m.notice?.kind === kind;
 const code = newCode();
 
+assert.equal((await (await fetch(site)).json()).service, "nightjar");
+assert.match(await (await fetch(site, { headers: { Accept: "text/html" } })).text(), /<!doctype html>/i);
+
+const preview = async () => fetch(`${site}/rooms/${code}`);
+assert.equal((await preview()).status, 404);
 assert.equal(await connect(code, "early").closed, 4001);
+assert.equal(await connect(code, "early", { create: true, web: true }).closed, 4001);
 
 const ana = connect(code, "ana", { create: true });
 const { you: anaId } = await ana.next(isNotice("joined"));
@@ -62,10 +72,38 @@ const subtitles = Array.from({ length: 100 }, (_, i) => ({ label: `Language ${i}
 ana.send({ type: "offer", memberId: cyId, season: 1, episode: 2, url, headers: {}, subtitles });
 const offer = await cy.next((m) => m.type === "offer");
 assert.deepEqual([offer.url, offer.subtitles], [url, subtitles]);
+assert.equal(offer.pass, undefined);
 ana.send({ type: "chat", text: "after" });
 assert.notEqual((await ben.next((m) => m.type === "offer" || m.text === "after")).type, "offer");
 cy.send({ type: "leave" });
 cy.close();
+
+assert.deepEqual(await (await preview()).json(), {
+  host: "ana",
+  media: { title: media.title, year: null, season: null, episode: null },
+  members: 2,
+  isFull: false,
+});
+
+const web = connect(code, "web", { web: true });
+const { you: webId } = await web.next((m) => m.type === "state");
+web.send({ type: "ask", season: null, episode: null });
+await ana.next((m) => m.type === "ask");
+// A deployed relay cannot reach this machine, so it only shows there that the pass is accepted.
+const server = createServer((request, response) => {
+  if (request.headers.referer !== "https://streamsite.com/") return response.writeHead(403).end();
+  response.writeHead(200, { "Content-Type": "application/x-mpegurl" }).end("#EXTM3U\nnext.ts");
+}).listen(0);
+const file = isLocal ? `http://localhost:${server.address().port}/index.m3u8` : "https://example.com/";
+ana.send({ type: "offer", memberId: webId, url: file, headers: { Referer: "https://streamsite.com/" }, subtitles: [] });
+const { pass } = await web.next((m) => m.type === "offer");
+const relayed = await fetch(site + relayPath(pass, file));
+assert.equal(relayed.status, 200);
+if (isLocal) assert.equal(await relayed.text(), `#EXTM3U\n${relayPath(pass, new URL("next.ts", file))}`);
+assert.equal((await fetch(site + relayPath(`${pass}x`, file))).status, 403);
+server.close();
+web.send({ type: "leave" });
+web.close();
 
 const again = connect(code, "ana", { key: ana.key, create: true });
 assert.equal(await ana.closed, 4000);

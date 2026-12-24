@@ -19,6 +19,7 @@ retrofit = "3.0.0"
 junit-jupiter = "6.0.3"
 serialization = "1.11.0"
 strikt = "0.35.1"
+zxing = "3.5.4"
 
 [libraries]
 core-stubs-provider = { group = "com.github.flixclusiveorg.core-stubs", name = "provider", version.ref = "core-stubs" }
@@ -71,6 +72,8 @@ retrofit = { group = "com.squareup.retrofit2", name = "retrofit", version.ref = 
 retrofit-kotlinx-serialization = { group = "com.squareup.retrofit2", name = "converter-kotlinx-serialization", version.ref = "retrofit" }
 
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "serialization" }
+
+zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
 
 [plugins]
 android-library = { id = "com.android.library", version.ref = "android-gradle" }
