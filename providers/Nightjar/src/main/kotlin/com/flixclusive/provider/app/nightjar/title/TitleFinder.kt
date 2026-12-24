@@ -18,7 +18,6 @@ private const val PROVIDER_LIMIT_MS = 15_000L
 
 internal class FoundTitle(val media: MediaMetadata, val episode: Episode?)
 
-// Prefers the provider the host used, then any other that knows the title.
 internal class TitleFinder(private val context: Context, private val ownId: String) {
     suspend fun find(target: PartyMedia, installed: List<InstalledPlugin>): FoundTitle? {
         val others = installed.filter { it.id != ownId }

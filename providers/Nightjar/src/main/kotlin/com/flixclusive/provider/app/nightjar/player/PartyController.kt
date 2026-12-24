@@ -173,7 +173,6 @@ internal class PartyController(
             overlay?.show(party, status)
         }
 
-    /** Returns what the user should know, if anything. */
     private fun sync(screen: HostScreen, before: RoomState): String? {
         if (!screen.isActive) {
             present(isWatching = false, isBuffering = false)

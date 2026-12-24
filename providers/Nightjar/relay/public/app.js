@@ -170,7 +170,6 @@ function enter(name) {
   party.addEventListener("announce", ({ detail }) => note(detail));
   party.addEventListener("status", ({ detail: status }) => {
     if (JSON.stringify(status) === JSON.stringify(current)) return;
-    // Only worth saying once. The rest stay for as long as they hold.
     const isTold = status?.isCalm;
     current = status;
     if (isTold) note(status.text);
@@ -184,7 +183,7 @@ function enter(name) {
       party.step();
     }
   });
-  // An icon next to others is easy to hit by mistake, so leaving takes a second tap.
+  // Easy to hit by mistake, so leaving takes a second tap.
   $("leave").addEventListener("click", () => {
     if (leaveTimer) return session.leave();
     leaveTimer = setTimeout(() => {
@@ -262,7 +261,7 @@ function enter(name) {
     layOut();
     if (!sync.isOpen) player.element.focus();
   });
-  // Not on a fullscreen event, because an iPhone sends none. There the player fills the page itself.
+  // An iPhone sends no fullscreen event. There the player fills the page itself.
   new ResizeObserver(placeSync).observe(player.element);
 
   /** In fullscreen only what is inside the player shows. */
@@ -380,7 +379,6 @@ function enter(name) {
     noteTimer = setTimeout(() => ($("note").hidden = !current?.isQuiet || current.isCalm), NOTE_MS);
   }
 
-  // Quiet ones sit in a corner, because there is a picture to look at.
   function showStatus(status) {
     const isFull = status !== null && !status.isQuiet;
     $("status").hidden = !isFull;
@@ -428,7 +426,6 @@ function showMembers(room) {
   );
 }
 
-// Also when the keyboard or a new layout takes some of its height.
 let isAtEnd = true;
 const toEnd = () => isAtEnd && ($("chat").scrollTop = $("chat").scrollHeight);
 new ResizeObserver(toEnd).observe($("chat"));
@@ -443,7 +440,7 @@ function addLine(line) {
   line.animate([{ opacity: 0, transform: "translateY(16px)" }, {}], { duration: 350, easing: "cubic-bezier(0.05, 0.7, 0.1, 1)" });
 }
 
-// The page is out of sight in fullscreen, but whatever is inside the fullscreen element is not.
+// In fullscreen only what is inside the fullscreen element shows.
 function float(text, player) {
   const parent = document.fullscreenElement === null ? $("floats") : (player.shadowRoot ?? player);
   const area = $("stage").getBoundingClientRect();

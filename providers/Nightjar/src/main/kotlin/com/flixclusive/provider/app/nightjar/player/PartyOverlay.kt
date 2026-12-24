@@ -198,7 +198,6 @@ internal class PartyOverlay(
         pill.y = bubble.y + (bubble.height - pill.measuredHeight) / 2f
     }
 
-    // Beside the bubble, on the side facing the middle of the screen.
     private fun placeNotes() {
         notes.animate().alpha(if (bubble.isHeld || pill.isOpen) 0f else 1f).setDuration(EXIT_MS)
         if (bubble.isHeld) return

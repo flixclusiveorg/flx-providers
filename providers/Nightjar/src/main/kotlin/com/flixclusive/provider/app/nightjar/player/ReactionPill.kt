@@ -10,7 +10,6 @@ import com.flixclusive.provider.app.nightjar.ui.Brand
 private const val OPEN_MS = 3_000L
 private const val STAGGER_MS = 45L
 
-/** The user's reactions beside the bubble. Closes by itself. */
 @SuppressLint("ViewConstructor")
 internal class ReactionPill(
     context: Context,
@@ -44,7 +43,6 @@ internal class ReactionPill(
         scaleY = 0.6f
         animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(ENTER_MS).setInterpolator(enterEasing).withEndAction(null)
 
-        // Each one pops up in turn, the one next to the bubble first.
         for (i in 0 until childCount) {
             val view = getChildAt(if (isFromLeft) i else childCount - 1 - i)
             view.scaleX = 0f
@@ -56,7 +54,6 @@ internal class ReactionPill(
         onToggled(isOpen)
     }
 
-    // Counts from the moment the finger is off the bubble.
     fun stayOpen() {
         removeCallbacks(close)
         if (isOpen) postDelayed(close, OPEN_MS)

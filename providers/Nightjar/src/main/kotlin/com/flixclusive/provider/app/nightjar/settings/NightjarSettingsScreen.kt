@@ -83,7 +83,6 @@ internal fun NightjarSettingsScreen(settings: DataStore<Preferences>, session: R
         }
     }
 
-/** The bird in its bubble, as on the web page, next to what is going on. */
 @Composable
 private fun Header(title: String, detail: String, isAlert: Boolean = false, content: @Composable ColumnScope.() -> Unit) =
     Card {
@@ -208,7 +207,6 @@ private fun Lobby(settings: DataStore<Preferences>, session: RoomSession) {
     if (isGuideOpen) RelayGuide(onDismiss = { isGuideOpen = false })
 }
 
-/** Shown only once the relay says that the room is still there. */
 @Composable
 private fun Rejoin(settings: DataStore<Preferences>, isEnabled: Boolean, onRejoin: (Invite) -> Unit) {
     val lastParty = remember { LastParty(settings) }
@@ -240,7 +238,6 @@ private fun Rejoin(settings: DataStore<Preferences>, isEnabled: Boolean, onRejoi
     }
 }
 
-/** Null while it is not known. */
 @Composable
 private fun isWorking(relay: String?): Boolean? {
     val isWorking by produceState<Boolean?>(null, relay) {
@@ -285,7 +282,7 @@ private fun InParty(party: Party, settings: DataStore<Preferences>, session: Roo
                 tint = Color(if (isCodeShown) Brand.onContainer else Brand.text),
                 fill = Color(if (isCodeShown) Brand.container else Brand.chip),
             ) { isCodeShown = !isCodeShown }
-            // An icon next to others is easy to hit by mistake, so leaving takes a second tap.
+            // Easy to hit by mistake, so leaving takes a second tap.
             RoundButton(
                 icon = PartyIcon.LEAVE,
                 description = if (isAskingToLeave) "Tap again to leave" else "Leave the room",
@@ -375,7 +372,6 @@ private fun MemberRow(
     }
 }
 
-// The same faces as in the player's panel.
 @Composable
 private fun Face(member: Member, isHost: Boolean) =
     Box {

@@ -10,17 +10,14 @@ const SETTLE_MS = 300;
 const HOST_LEAD_MS = 10_000;
 const SYNC_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46C19.54 15.03 20 13.57 20 12c0-4.42-3.58-8-8-8zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74C4.46 8.97 4 10.43 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3z"/></svg>';
 
-/**
- * Plays the host's link. The only part that knows movi-player.
- * Fires `change` when its state does, `subtitle` when another one shows or its delay changes, `sync` when the viewer wants to sync it, `nosubtitle` with the label of one that does not load, and `local` with what the user did: playPause, seek or speed.
- */
+/** The only part that knows movi-player. */
 export class Player extends EventTarget {
   link = null;
   state = "empty"; // empty, loading, ready or failed
   error = null;
   isRelayed = false;
   isBlocked = false;
-  askHost = async () => null; // Resolves to a subtitle's text, or null.
+  askHost = async () => null;
   #element = document.createElement("movi-player");
   #phase = "idle";
   #isSettingSpeed = false;
@@ -31,10 +28,10 @@ export class Player extends EventTarget {
   #speed = { asked: 1, actual: 1 };
   #attempt = 0;
   #tracks = [];
-  #files = new Map(); // The address and lines of the subtitles fetched so far, by language.
+  #files = new Map();
   #delays = new Map(); // In seconds, by the address that the host gave.
-  #failed = new Set(); // Languages that did not load.
-  #loading = null; // The language being fetched.
+  #failed = new Set();
+  #loading = null;
   #picks = 0;
   #hls = new HlsSubtitles(this.#element);
   #isHls = false;
@@ -66,7 +63,7 @@ export class Player extends EventTarget {
     return this.#element;
   }
 
-  /** The one on screen, or null. Not for those inside the video, which only the player can read. */
+  /** Null for subtitles inside the video, which only the player can read. */
   get subtitle() {
     const lang = this.#activeLang();
     const cues = this.#files.get(lang)?.cues;
@@ -83,7 +80,6 @@ export class Player extends EventTarget {
     this.#onSubtitle();
   }
 
-  /** Centers the subtitles in what a panel on the right leaves of the picture. */
   keepClear(width) {
     this.#element.style.setProperty("--nj-side", `${width}px`);
   }
@@ -412,7 +408,6 @@ async function fetchText(url) {
   }
 }
 
-/** Whether this page may read the file. Asks for two bytes and drops the rest. */
 async function probe(url) {
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), PROBE_LIMIT_MS);

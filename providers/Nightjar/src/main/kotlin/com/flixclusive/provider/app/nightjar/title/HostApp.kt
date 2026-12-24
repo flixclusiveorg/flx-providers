@@ -40,7 +40,6 @@ internal class HostApp(private val activity: Activity) {
         nav.get("popBackStack")
     }
 
-    /** Opens the sheet that finds links and then starts the player, as if the user had pressed play. */
     fun play(media: MediaMetadata, episode: Episode?) {
         val sheet = Class.forName(LINKS_SHEET)
         val direction =

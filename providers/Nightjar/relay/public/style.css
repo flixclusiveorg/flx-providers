@@ -44,7 +44,6 @@ input::placeholder { color: var(--muted); opacity: 1; }
 .field svg { position: absolute; left: 18px; top: 12px; color: var(--accent); pointer-events: none; }
 .field input { padding-left: 54px; }
 
-/* The nightjar sits on the edge of the screen. */
 .bird { display: block; }
 
 #lobby { max-width: 560px; margin: 0 auto; padding: max(18dvh, 90px) max(20px, env(safe-area-inset-right)) 40px max(20px, env(safe-area-inset-left)); }
@@ -84,7 +83,6 @@ input::placeholder { color: var(--muted); opacity: 1; }
 
 #note { position: absolute; top: 16px; left: 16px; max-width: calc(100% - 100px); padding: 8px 16px; background: rgb(41 37 54 / 0.94); border-radius: 18px; font-size: 0.9rem; font-weight: 600; pointer-events: none; }
 
-/* The bubble from the app's player. */
 #show-party { position: absolute; top: 12px; right: 12px; width: 52px; height: 52px; padding: 0; border-radius: 26px; box-shadow: 0 6px 18px rgb(0 0 0 / 0.5); opacity: 0.6; animation: pop 0.35s var(--ease); }
 #stage:hover #show-party, #show-party:focus-visible, #show-party:has(#unread:not([hidden])) { opacity: 1; }
 #unread { position: absolute; top: -3px; right: -3px; min-width: 20px; padding: 0 6px; border-radius: 10px; background: var(--accent); color: var(--on-accent); font-size: 0.75rem; line-height: 20px; }
@@ -147,7 +145,6 @@ aside h1 { flex: 1; min-width: 0; font-size: 1.05rem; line-height: 1.25; }
 #write { display: flex; gap: 8px; padding: 4px 12px max(12px, env(safe-area-inset-bottom)) 16px; }
 #send:disabled { opacity: 0.38; transform: scale(0.85); cursor: default; }
 
-/* In the place of the chat, so that the video stays in sight. */
 #stage { grid-area: 1 / 1; }
 aside, #sync { grid-area: 1 / 2; }
 #sync { border-radius: 28px 0 0 28px; animation: slide-in 0.35s var(--ease); }
@@ -155,7 +152,6 @@ aside, #sync { grid-area: 1 / 2; }
 
 #floats { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
 
-/* Stacked on an upright phone. One on its side keeps the two next to each other. */
 @media (max-width: 600px), (max-width: 900px) and (orientation: portrait) {
   #room { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); }
   #stage { aspect-ratio: 16 / 9; }
@@ -169,7 +165,6 @@ aside, #sync { grid-area: 1 / 2; }
   #status button { margin-top: 4px; }
 }
 
-/* A phone on its side. */
 @media (max-height: 480px) and (orientation: landscape) {
   aside h1 { font-size: 0.95rem; }
   aside header { padding-top: 4px; }

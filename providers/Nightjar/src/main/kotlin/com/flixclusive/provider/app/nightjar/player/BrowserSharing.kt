@@ -2,7 +2,6 @@ package com.flixclusive.provider.app.nightjar.player
 
 import com.flixclusive.provider.app.nightjar.room.RoomState
 
-/** Turns link sharing on for guests in a browser, who have no other way to watch. */
 internal class BrowserSharing(private val start: suspend () -> Unit) {
     private val known = mutableSetOf<String>()
 

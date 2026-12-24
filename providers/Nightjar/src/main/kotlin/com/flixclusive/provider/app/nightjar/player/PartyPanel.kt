@@ -430,7 +430,7 @@ internal class PartyPanel(
         }
     }
 
-    // An icon next to Close is easy to hit by mistake, so leaving takes a second tap.
+    // Easy to hit by mistake, so leaving takes a second tap.
     private fun confirmLeave() {
         removeCallbacks(calmDown)
         if (isAskingToLeave) return session.leave()

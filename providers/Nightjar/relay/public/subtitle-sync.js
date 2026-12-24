@@ -74,7 +74,6 @@ const STYLE = `
   @media (prefers-reduced-motion: reduce) { * { transition-duration: 0.01ms !important; } }
 `;
 
-/** The subtitles as a list that follows the video. Tapping the line one hears moves them all to fit. Fires `toggle`. */
 export class SubtitleSync extends EventTarget {
   #player;
   #host;
@@ -239,7 +238,6 @@ export class SubtitleSync extends EventTarget {
     });
   }
 
-  /** One step for a tap, more for as long as it is held. */
   #step(seconds, text, name) {
     const button = Object.assign(document.createElement("button"), { type: "button", textContent: text, ariaLabel: name, title: name });
     const move = () => this.#player.subtitle && this.#player.delaySubtitle(this.#player.subtitle.delay + seconds);

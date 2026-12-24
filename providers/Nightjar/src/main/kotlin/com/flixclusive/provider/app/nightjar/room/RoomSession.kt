@@ -104,7 +104,6 @@ internal class RoomSession(
         send(PartyJson.encodeToString(ClientMessage.serializer(), message))
     }
 
-    /** The host's link for an episode or film. Null when the host does not share, or has none. */
     suspend fun askForLink(season: Int?, episode: Int?): ServerMessage.Offer? =
         withTimeoutOrNull(OFFER_LIMIT_MS) {
             offers

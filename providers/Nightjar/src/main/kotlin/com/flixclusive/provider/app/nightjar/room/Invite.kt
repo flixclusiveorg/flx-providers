@@ -12,7 +12,7 @@ internal data class Invite(
     val relay: String,
     val code: String,
 ) {
-    /** Opens the party in a browser. The app reads it as an invite too. Only a newer relay has a page for each party. */
+    // Only a newer relay has a page for each party.
     fun link(hasPartyPage: Boolean) = if (hasPartyPage) "https://$relay/$code" else "https://$relay/#$code"
 
     override fun toString() = "$relay#$code"

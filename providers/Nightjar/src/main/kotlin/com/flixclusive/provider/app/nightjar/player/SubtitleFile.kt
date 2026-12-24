@@ -13,10 +13,9 @@ private const val MAX_BYTES = 700_000L
 
 private val client by lazy { OkHttpClient.Builder().callTimeout(10, TimeUnit.SECONDS).build() }
 
-/** The others can hold an account, which is none of a subtitle site's business. */
+// The other headers can hold an account, which is none of a subtitle site's business.
 internal fun Map<String, String>.forSubtitles() = filterKeys { it.lowercase() in setOf("origin", "referer", "user-agent") }
 
-/** The file in Base64. Null when it does not load or is too large. */
 internal suspend fun readSubtitle(url: String, headers: Map<String, String>): String? =
     withContext(Dispatchers.IO) {
         try {

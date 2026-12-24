@@ -30,7 +30,6 @@ internal data class PartyMedia(
 @Serializable
 internal data class PartySubtitle(val label: String, val url: String)
 
-/** What a browser guest can read about the title. The app shows its own. */
 @Serializable
 internal data class About(
     val overview: String? = null,
@@ -159,7 +158,7 @@ internal sealed interface ClientMessage {
         val about: About? = null,
     ) : ClientMessage
 
-    /** `data` is the file in Base64, or null when it could not be fetched. */
+    // `data` is the file in Base64, or null when it could not be fetched.
     @Serializable
     @SerialName("subtitle")
     data class Subtitle(val memberId: String, val url: String, val data: String?) : ClientMessage

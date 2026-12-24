@@ -10,7 +10,6 @@ export function icon(name) {
   return svg;
 }
 
-/** Fills the dialog with what the host's app knows of the title. Anything may be missing. */
 export function fillAbout(dialog, media, about) {
   const art = element("div", "art");
   const heading = element("h2", "", media.title);

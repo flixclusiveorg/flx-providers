@@ -17,7 +17,7 @@ export function positionAt(room, now) {
   return Math.min(room.positionMs + elapsed, room.media?.durationMs || Infinity);
 }
 
-/** The room as it will be once the relay has seen my message. Until then the player must not be pulled back. */
+/** Until the relay has seen my message, the player must not be pulled back. */
 export function after(room, message, now) {
   switch (message.type) {
     case "control":
@@ -60,7 +60,6 @@ export class SyncEngine {
     }
   }
 
-  /** Returns what to change on the player: any of `speed`, `isPlaying` and `positionMs`. */
   reconcile(local, room, now) {
     const actions = {};
     if (local.speed !== room.speed) actions.speed = room.speed;

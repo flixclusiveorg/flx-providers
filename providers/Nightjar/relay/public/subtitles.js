@@ -1,14 +1,12 @@
 const CUE = /(\d+):(\d{2}):(\d{2})[.,](\d{3})\s*-->\s*(\d+):(\d{2}):(\d{2})[.,](\d{3})/;
 const TICK_MS = 100;
 
-/** The track to start with: the viewer's language, else the first. */
 export function pickTrack(tracks, language) {
   const name = new Intl.DisplayNames("en", { type: "language" }).of(language.split("-")[0]).toLowerCase();
   const own = new RegExp(`^(${language.split("-")[0]}|${name.slice(0, 3)}|${name})\\b`, "i");
   return tracks.find(({ label }) => own.test(label.trim())) ?? tracks[0] ?? null;
 }
 
-/** Reads the SRT that the relay hands out. */
 export function parseSrt(text) {
   const cues = text.split(/\n{2,}/).flatMap((block) => {
     const lines = block.split("\n");
@@ -25,7 +23,7 @@ export function shift(cues, seconds) {
   return seconds ? cues.map((cue) => ({ ...cue, start: cue.start + seconds, end: cue.end + seconds })) : cues;
 }
 
-/** Draws subtitles over HLS. The player lists and loads them there, but never shows them. */
+/** For HLS the player lists and loads subtitles, but never shows them. */
 export class HlsSubtitles {
   #element;
   #line = document.createElement("div");

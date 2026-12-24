@@ -14,7 +14,6 @@ const END_REASONS = {
 
 export const retryDelay = (failures) => Math.min(1_000 * 2 ** Math.min(failures, 4), 15_000);
 
-/** My place in a room. Fires `room`, `chat`, `react`, `offer`, `subtitle` and `end`. */
 export class Session extends EventTarget {
   room = null;
   isConnected = false;

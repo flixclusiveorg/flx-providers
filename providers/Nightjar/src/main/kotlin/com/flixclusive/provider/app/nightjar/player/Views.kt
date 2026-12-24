@@ -91,7 +91,6 @@ internal fun ImageView.look(icon: PartyIcon, description: String, color: Int = B
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) tooltipText = description
 }
 
-/** A short message beside the bubble. Fades in and out. */
 internal class NoteView(context: Context) : TextView(context) {
     private var shown: String? = null
 

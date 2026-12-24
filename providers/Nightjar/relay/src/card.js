@@ -3,7 +3,6 @@ import { label } from "../public/party.js";
 const ESCAPES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" };
 const escape = (text) => text.replace(/[&<>"]/g, (c) => ESCAPES[c]);
 
-/** Adds what chat apps show under an invite. Names the party when there is one. */
 export function withCard(html, url, party) {
   const card = describe(party);
   const tags = {

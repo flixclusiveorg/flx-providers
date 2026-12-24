@@ -17,7 +17,6 @@ internal val reactionPalette =
         "😡", "🤔", "🙄", "🤣", "😎", "🤯", "🥳", "💀", "👀", "🙏", "🎉", "🍿",
     )
 
-/** The reactions the user keeps at hand. */
 internal class QuickReactions(private val scope: CoroutineScope, private val settings: DataStore<Preferences>) {
     var chosen = reactionPalette.take(MAX_REACTIONS)
         private set

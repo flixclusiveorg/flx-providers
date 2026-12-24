@@ -13,7 +13,6 @@ import androidx.compose.ui.unit.dp
 
 internal const val ICON_URL = "https://i.imgur.com/1EOOWvn.png"
 
-// Shared by the Compose settings and the plain views in the player.
 internal object Brand {
     val accent = 0xFFB9A7FF.toInt()
     val onAccent = 0xFF21105C.toInt()
@@ -43,7 +42,7 @@ private val darkColors =
         error = Color(Brand.error),
     )
 
-/** The look of the web page. It is dark there as well, whatever the app's theme is. */
+// Dark like the web page, whatever the app's theme is.
 @Composable
 internal fun NightjarTheme(content: @Composable () -> Unit) =
     MaterialTheme(colorScheme = darkColors, typography = MaterialTheme.typography) {

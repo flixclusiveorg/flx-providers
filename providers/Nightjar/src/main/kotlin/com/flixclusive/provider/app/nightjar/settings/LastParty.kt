@@ -48,7 +48,7 @@ internal data class RoomPreview(val host: String? = null, val media: Title? = nu
             }
 }
 
-/** Null when the room has ended. Throws when the relay did not say. */
+// Null when the room has ended. Throws when the relay did not say.
 internal suspend fun previewRoom(party: SavedParty): RoomPreview? =
     withContext(Dispatchers.IO) {
         // A relay from before 0.0.2 wants some key, and then only says that this is not a WebSocket.

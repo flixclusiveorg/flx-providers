@@ -1,7 +1,7 @@
 const SETTING = "nightjar-sound";
 const GAP_MS = 1_000;
 
-/** Two knocks for a message. Make it on a click, because browsers keep a page silent until then. */
+/** Make it on a click, because browsers keep a page silent until then. */
 export class MessageSound {
   #context = new AudioContext();
   #buffer = null;
@@ -20,7 +20,6 @@ export class MessageSound {
     this.play();
   }
 
-  // Several messages at once make one sound.
   play(volume = 1) {
     if (!this.isOn || !this.#buffer || performance.now() - this.#playedAt < GAP_MS) return;
     this.#playedAt = performance.now();

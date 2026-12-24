@@ -1,6 +1,6 @@
 const STAMP = /(?:(\d+):)?(\d{1,2}):(\d{2})[.,](\d{1,3})/g;
 
-/** Rewrites a subtitle file as the plain SRT the player can read. It knows only one line ending, encoding and time format. */
+/** The player knows only one line ending, encoding and time format. */
 export function toSrt(bytes) {
   const text = decode(bytes).replace(/\r\n?/g, "\n");
   if (/^\[Script Info\]/im.test(text)) return fromAss(text);

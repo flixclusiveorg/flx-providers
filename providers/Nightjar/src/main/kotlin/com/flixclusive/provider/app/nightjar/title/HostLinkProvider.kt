@@ -85,7 +85,6 @@ internal class HostLinkProvider(
         offer.subtitles.forEach { onLinkFound(Subtitle(language = it.label, url = it.url)) }
     }
 
-    /** Asks the host for their link and keeps it for [getLinks]. False when there is none that works here. */
     suspend fun borrow(wanted: PartyMedia): Boolean {
         if (target == null) return false
         val offer = session.askForLink(wanted.season, wanted.episode) ?: return false
@@ -96,7 +95,6 @@ internal class HostLinkProvider(
         latest = target?.takeIf { offer.url != null }?.let { Lent(it.copy(season = offer.season, episode = offer.episode), offer) }
     }
 
-    /** Whether the host moved to another link than the borrowed one playing here, and that link works here. */
     suspend fun takeNewer(playing: PartyMedia, isOwnTitle: Boolean, url: String): Boolean {
         val lent = latest?.takeIf { it.target.matches(playing) == MediaMatch.SAME && it.offer.url != url } ?: return false
         if (!isOwnTitle && url !in lentUrls) return false

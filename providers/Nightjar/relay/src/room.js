@@ -68,7 +68,6 @@ export class Room {
     this.#markEmpty(now);
   }
 
-  /** Returns null when nothing changed, else what to tell the room. */
   apply(id, message, now) {
     const member = this.#member(id);
     if (!member) return null;
@@ -183,7 +182,6 @@ export class Room {
     }
   }
 
-  /** Applies whatever is due. Returns whether the room changed. */
   tick(now) {
     this.#settle(now);
     let hasChanged = false;

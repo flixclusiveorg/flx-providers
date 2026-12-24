@@ -13,18 +13,16 @@ const keys = new Map();
 
 export const newKey = () => toBase64(crypto.getRandomValues(new Uint8Array(32)));
 
-/** Lets one browser fetch through the relay, with the headers the host's link came with. */
 export async function createPass(code, key, headers, now) {
   const body = `${code}.${toBase64(encoder.encode(JSON.stringify({ headers, until: now + PASS_LIFE_MS })))}`;
   const signature = await crypto.subtle.sign("HMAC", await importKey(key), encoder.encode(body));
   return `${body}.${toBase64(new Uint8Array(signature))}`;
 }
 
-/** What a subtitle site may see of the stream's headers. The others can hold an account, which is none of its business. */
+/** The other headers can hold an account, which is none of a subtitle site's business. */
 export const subtitleHeaders = (headers) =>
   Object.fromEntries(Object.entries(headers).filter(([name]) => ["origin", "referer", "user-agent"].includes(name.toLowerCase())));
 
-/** Returns the headers in the pass, or null when it is forged, expired or its room is gone. */
 export async function readPass(pass, loadKey, now) {
   const [code, claims, signature, ...rest] = pass.split(".");
   if (!code || !claims || !signature || rest.length) return null;
@@ -78,7 +76,6 @@ async function subtitle(response) {
   return new Response(toSrt(new Uint8Array(await response.arrayBuffer())), { headers });
 }
 
-/** Points every address in an HLS playlist back at the relay. */
 export function rewritePlaylist(text, base, pass) {
   const through = (address) => {
     const url = URL.canParse(address, base) ? new URL(address, base) : null;

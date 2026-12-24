@@ -77,7 +77,7 @@ internal class HostScreen(
     // The app sets the address as the id. Its own server number can point into an older list.
     val playingUrl get() = player.currentMediaItem?.mediaId
 
-    /** What is playing, as others can play it. Downloads have no address to share. */
+    // Downloads have no address to share.
     suspend fun link(): HostLink? {
         val url = playingUrl?.takeIf { it.startsWith("http") } ?: return null
         val servers = (viewModel.get("getServers") as StateFlow<*>).value!!.get("getData") as List<*>
@@ -88,7 +88,6 @@ internal class HostScreen(
         return HostLink(url, headers.orEmpty(), subtitles())
     }
 
-    /** Drops the link that is playing and has the app look for another, at the same position. */
     suspend fun reloadLink() {
         val url = playingUrl ?: return
         val provider = currentProvider()

@@ -25,7 +25,6 @@ private const val GAP_MS = 1_000L
 private const val RELEASE_MS = 1_000L
 private const val PEAK = 0.35
 
-/** Two knocks for a message. */
 internal class MessageSound(private val scope: CoroutineScope, private val settings: DataStore<Preferences>) {
     private val samples by lazy(::wingClap)
     private var playedAtMs = -GAP_MS
@@ -43,7 +42,6 @@ internal class MessageSound(private val scope: CoroutineScope, private val setti
         play(context)
     }
 
-    // Several messages at once make one sound.
     fun play(context: Context, volume: Float = 1f) =
         guard {
             val now = SystemClock.elapsedRealtime()

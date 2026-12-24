@@ -16,7 +16,6 @@ const STYLE = `
 `;
 const ICON = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 2H4a2 2 0 0 0-2 2v18l4-4h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2z"/></svg>';
 
-/** Chat on top of the video, for as long as the chat beside it is out of sight. */
 export class FullscreenChat {
   #player;
   #root = document.createElement("div");

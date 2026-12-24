@@ -5,16 +5,14 @@ const STALL_REPORT_MS = 600;
 const OFFER_LIMIT_MS = 15_000;
 const SUBTITLE_LIMIT_MS = 15_000;
 
-/** `Title (2008)` for a film, `Title S1E2` for a show. */
 export const label = ({ title, year, season, episode }) => {
   if (episode != null) return `${title} S${season}E${episode}`;
   return year ? `${title} (${year})` : title;
 };
 const keyOf = (media) => media && JSON.stringify([media.type, media.title, media.season, media.episode]);
 
-/** Keeps the player in step with the room, like PartyController.kt. Fires `status`, `about` and `announce`. */
+/** The browser's counterpart of PartyController.kt. */
 export class Party extends EventTarget {
-  /** What the host's app knows of the title, or null. */
   about = null;
   #session;
   #player;
@@ -74,7 +72,6 @@ export class Party extends EventTarget {
     this.step();
   }
 
-  // Asks again when the title or the host is another one.
   #follow(room) {
     const media = keyOf(room.media);
     const isNewHost = this.#hostId !== room.hostId;
@@ -114,7 +111,6 @@ export class Party extends EventTarget {
     }
   }
 
-  /** The text of a subtitle, fetched by the host's app, or null. */
   #askSubtitle(url) {
     return new Promise((resolve) => {
       const done = (text) => {
@@ -171,7 +167,6 @@ export class Party extends EventTarget {
     this.#session.send(next);
   }
 
-  /** What to tell the guest: `text`, and maybe `hint`, `action`, `isBusy` or `isQuiet`. Null when all is well. */
   #status() {
     const { room, isConnected } = this.#session;
     if (!room) return { text: "Joining the party…", isBusy: true };

@@ -37,7 +37,6 @@ private val sidewaysSpot = Spot(isOnLeft = true, heightFraction = null)
 // The app's own screens have their back button at the top left.
 private val uprightSpot = Spot(isOnLeft = false, heightFraction = FIRST_UPRIGHT_FRACTION)
 
-/** Tap to open. Hold for the reactions, or to pick it up and drag. It settles at the nearest side. */
 @SuppressLint("ViewConstructor", "ClickableViewAccessibility")
 internal class PartyBubble(
     context: Context,
@@ -160,7 +159,6 @@ internal class PartyBubble(
         if (!hidden) wake()
     }
 
-    /** Takes the place of the bird while a tap closes the reactions. */
     fun showCross(isShown: Boolean) {
         isCross = isShown
         contentDescription = if (isShown) "Close reactions" else "Party chat"
