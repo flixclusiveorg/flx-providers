@@ -55,7 +55,8 @@ internal class TitleOpener(
 
         val found = borrow(target) ?: TitleFinder(activity.applicationContext, ownId()).find(target, app.plugins())
         if (found == null) {
-            activity.showToast("No source for ${target.title}. Ask the host to share their link.")
+            val isHost = session.party.value?.room?.isHost == true
+            activity.showToast("No source for ${target.title}." + if (isHost) "" else " Ask the host to share their link.")
             return
         }
 

@@ -48,12 +48,23 @@ private class FakeRelay : RoomConnection {
     }
 }
 
+private class FakeStore : PartyStore {
+    var saved: SavedParty? = null
+
+    override suspend fun load() = saved
+
+    override suspend fun save(party: SavedParty?) {
+        saved = party
+    }
+}
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class RoomSessionTest {
     private val relay = FakeRelay()
+    private val store = FakeStore()
     private val invite = Invite("relay.dev", "ABC234")
 
-    private fun TestScope.session() = RoomSession(backgroundScope, relay) { currentTime }
+    private fun TestScope.session() = RoomSession(backgroundScope, relay, store) { currentTime }
 
     private fun TestScope.joined() =
         session().also {
@@ -92,7 +103,7 @@ class RoomSessionTest {
 
     @Test
     fun `stops for good when the relay says so`() = runTest {
-        listOf(4001, 4002, 4003, CLOSE_NOT_A_RELAY).forEach { code ->
+        listOf(4000, 4001, 4002, 4003, CLOSE_NOT_A_RELAY).forEach { code ->
             relay.urls.clear()
             val session = joined()
             relay.close(code)
@@ -210,5 +221,62 @@ class RoomSessionTest {
         runCurrent()
 
         expectThat(session.chat.value).containsExactly(ChatLine("Ana", "hi", false), ChatLine("Me", "hey", true))
+    }
+
+    @Test
+    fun `links to the party's own page once the relay has one`() = runTest {
+        val session = joined()
+        expectThat(session.party.value?.link).isEqualTo("https://relay.dev/#ABC234")
+
+        relay.say(STATE.replace("\"later\":1", "\"hasPartyPage\":true"))
+        runCurrent()
+        expectThat(session.party.value?.link).isEqualTo("https://relay.dev/ABC234")
+    }
+
+    @Test
+    fun `comes back as the same member after a restart`() = runTest {
+        joined()
+        expectThat(store.saved?.invite).isEqualTo(invite)
+        joined()
+        expectThat(relay.urls.size).isEqualTo(2)
+        expectThat(relay.urls.distinct().size).isEqualTo(1)
+    }
+
+    @Test
+    fun `is somebody new in another room`() = runTest {
+        joined()
+        val key = store.saved?.key
+        session().join(invite.copy(code = "XYZ789"), "Me")
+        runCurrent()
+        expectThat(relay.urls.last().contains("$key")).isFalse()
+        expectThat(store.saved?.invite).isEqualTo(invite)
+        relay.accept()
+        runCurrent()
+        expectThat(store.saved?.code).isEqualTo("XYZ789")
+    }
+
+    @Test
+    fun `remembers a created room, but not one it never got into`() = runTest {
+        val session = session()
+        session.create("relay.dev", "Me")
+        runCurrent()
+        expectThat(store.saved).isNull()
+        relay.accept()
+        runCurrent()
+        expectThat(store.saved?.invite).isEqualTo(session.party.value?.invite)
+    }
+
+    @Test
+    fun `forgets a party that is over for this member`() = runTest {
+        joined().leave()
+        runCurrent()
+        expectThat(store.saved).isNull()
+
+        mapOf(4001 to false, 4003 to false, 4000 to true, 4002 to true, null to true).forEach { (code, isKept) ->
+            joined()
+            relay.close(code)
+            runCurrent()
+            expectThat(store.saved != null).describedAs("$code").isEqualTo(isKept)
+        }
     }
 }

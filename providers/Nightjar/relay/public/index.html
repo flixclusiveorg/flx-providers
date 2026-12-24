@@ -44,9 +44,10 @@
       <form id="join" hidden>
         <div class="field">
           <svg aria-hidden="true"><use href="#i-person" /></svg>
-          <input id="name" name="name" aria-label="Your name" maxlength="24" placeholder="Your name" autocomplete="nickname" enterkeyhint="go" />
+          <input id="name" name="name" aria-label="Your name" aria-describedby="name-hint" required maxlength="24" placeholder="Your name" autocomplete="nickname" enterkeyhint="go" />
         </div>
-        <button class="primary"><svg aria-hidden="true"><use href="#i-join" /></svg>Join</button>
+        <button id="join-button" class="primary"><svg aria-hidden="true"><use href="#i-join" /></svg>Join</button>
+        <p id="name-hint" hidden>Enter your name to join.</p>
       </form>
 
       <form id="code" hidden>
@@ -89,6 +90,7 @@
           <button id="send" class="icon primary" aria-label="Send" disabled><svg aria-hidden="true"><use href="#i-send" /></svg></button>
         </form>
       </aside>
+      <section id="sync" aria-label="Sync subtitles" hidden></section>
       <div id="floats" aria-hidden="true"></div>
     </div>
 

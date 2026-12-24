@@ -40,6 +40,8 @@ assert.match(await (await fetch(site, { headers: { Accept: "text/html" } })).tex
 const preview = async () => fetch(`${site}/rooms/${code}`);
 assert.equal((await preview()).status, 404);
 assert.equal(await connect(code, "early").closed, 4001);
+assert.notEqual(await connect(code, "%20", { create: true }).closed, 4001);
+assert.equal((await preview()).status, 404);
 assert.equal(await connect(code, "early", { create: true, web: true }).closed, 4001);
 
 const ana = connect(code, "ana", { create: true });
@@ -84,6 +86,11 @@ assert.deepEqual(await (await preview()).json(), {
   members: 2,
   isFull: false,
 });
+
+const card = await (await fetch(`${site}/${code}`, { headers: { "User-Agent": "Discordbot/2.0" } })).text();
+assert.ok(card.includes(`content="ana is watching ${media.title}"`));
+const general = await (await fetch(site, { headers: { "User-Agent": "facebookexternalhit/1.1" } })).text();
+assert.ok(general.includes('content="Nightjar watch party"'));
 
 const web = connect(code, "web", { web: true });
 const { you: webId } = await web.next((m) => m.type === "state");

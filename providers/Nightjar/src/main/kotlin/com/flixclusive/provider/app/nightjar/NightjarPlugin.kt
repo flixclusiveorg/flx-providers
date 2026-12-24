@@ -9,6 +9,7 @@ import com.flixclusive.provider.ProviderPlugin
 import com.flixclusive.provider.app.nightjar.player.PartyController
 import com.flixclusive.provider.app.nightjar.room.RoomSession
 import com.flixclusive.provider.app.nightjar.room.WebSocketConnection
+import com.flixclusive.provider.app.nightjar.settings.LastParty
 import com.flixclusive.provider.app.nightjar.settings.PrefsKey
 import com.flixclusive.provider.app.nightjar.settings.NightjarSettingsScreen
 import com.flixclusive.provider.app.nightjar.title.HostLinkProvider
@@ -23,7 +24,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.withContext
 
 @FlixclusiveProvider
 class NightjarPlugin : ProviderPlugin() {
@@ -32,7 +32,7 @@ class NightjarPlugin : ProviderPlugin() {
             SupervisorJob() + Dispatchers.Main + CoroutineExceptionHandler { _, e -> warnLog("[Nightjar] Stopped: $e") },
         )
 
-    private val session by lazy { RoomSession(scope, WebSocketConnection(), SystemClock::elapsedRealtime)}
+    private val session by lazy { RoomSession(scope, WebSocketConnection(), LastParty(settings), SystemClock::elapsedRealtime) }
     private val hostLinks by lazy { HostLinkProvider(session, id) }
     private val opener by lazy {
         val isSharing = suspend { settings.getBool(PrefsKey.SHARE_LINK, false) }
@@ -47,11 +47,8 @@ class NightjarPlugin : ProviderPlugin() {
 
     override suspend fun getMediaLinkApi(context: Context): MediaLinkProviderApi = hostLinks
 
-    override suspend fun onUnload(context: Context) =
-        withContext(Dispatchers.Main) {
-            session.leave()
-            scope.cancel()
-        }
+    // Drops out without leaving, so that the party can be rejoined after an update.
+    override suspend fun onUnload(context: Context) = scope.cancel()
 
     @Composable
     override fun SettingsScreen() = NightjarSettingsScreen(settings, session, opener::open)

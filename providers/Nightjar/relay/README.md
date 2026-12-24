@@ -18,6 +18,7 @@ A new Cloudflare account first has to pick its `workers.dev` name, under **Worke
 ### Update it
 
 A relay from before version 0.0.2 has no page for browsers. Its address shows a line of code instead.
+One from before 0.0.3 shows no preview in chat apps.
 
 - If Cloudflare made a copy of the relay on your Git account, replace the files there with the ones in this folder.
   Cloudflare then deploys it by itself.
@@ -28,6 +29,8 @@ A relay from before version 0.0.2 has no page for browsers. Its address shows a 
 The invite is a link. It opens a page with the video, the chat and the members. Before joining, it shows the host's name,
 the title and how many people are there.
 
+- Pasted in a chat app such as Discord or Messenger, the invite shows a card with the host's name and the title. Everyone in that
+  chat sees it. The app keeps the card as it was at that moment. An empty room or an old invite shows a general one.
 - **Share my stream link** turns on by itself when a guest joins from a browser. The host can turn it off again.
 - Anyone with the invite can join this way, so the host SHOULD only send it to people they trust with the link.
 - The browser plays the link directly when it can. When it cannot, the relay fetches the video and passes it on. That happens
@@ -36,12 +39,20 @@ the title and how many people are there.
 - It works on a phone as well as on a computer.
 - The title at the top of the chat opens its details, which come from the host's app. The guest's browser loads the pictures itself.
 - It starts with subtitles in the browser's language, or the first ones. The guest can change them in the player.
-- Some sites refuse to send subtitles to the relay. The host's app then fetches the one the guest picks, and sends it.
+- The host's app fetches the subtitles that the guest picks, and sends them. If it cannot, the relay tries, but some sites refuse it.
+- Subtitles that run early or late: open the subtitle menu, choose **Sync subtitles**, and tap the line you hear. The buttons below move them in small steps. It only changes what that guest sees.
 - A new title starts once everyone in the room has it open, or after 15 seconds.
 - Browsers play at up to twice the normal speed. Past that, a guest falls behind and jumps ahead now and then.
 
 Some links still do not play, and the page says so: those that only work on the host's network, those on a bare IP address,
 those with DRM, and those whose server blocks Cloudflare.
+
+## Coming back
+
+- After a restart, the app offers to rejoin the last party for as long as the room exists. Leaving the room ends that.
+- A host who drops out for more than 30 seconds is replaced, but gets the role back on return, unless it was handed to
+  someone else in the meantime.
+- An empty room stays for 30 minutes.
 
 ## Cost
 
@@ -60,7 +71,7 @@ for Workers do not mention it, but do not clearly allow it either. There is a sm
 - Chat and reactions are passed on, never stored.
 - When link sharing is on, their stream and subtitle links go only to guests who play them. They are never stored.
 - Video and subtitles for browser guests can pass through the relay. They are never stored.
-- A room keeps member names, the title and the position. It is deleted five minutes after everyone has gone.
+- A room keeps member names, the title and the position. It is deleted 30 minutes after everyone has gone.
 - Anyone with an invite can see the host's name and the title without joining.
 - Anyone with an invite knows your relay address, and could create rooms on it and pass video through it. To stop that,
   delete the Worker or deploy it under another name.

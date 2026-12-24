@@ -17,6 +17,9 @@ import java.util.UUID
 
 private const val MAX_CHAT_LINES = 200
 private const val MAX_CREATE_TRIES = 3
+private const val CLOSE_CODE_REPLACED = 4000
+private const val CLOSE_CODE_MISSING = 4001
+private const val CLOSE_CODE_KICKED = 4003
 private const val CLOSE_CODE_TAKEN = 4004
 private const val CONFIRM_LIMIT_MS = 3_000L
 private const val OFFER_LIMIT_MS = 15_000L
@@ -24,9 +27,11 @@ private const val OFFER_LIMIT_MS = 15_000L
 private val endReasons =
     mapOf(
         CLOSE_NOT_A_RELAY to "That address is not a Nightjar relay.",
-        4001 to "That room does not exist, or it has ended.",
+        // Two copies with the same key would otherwise keep replacing each other.
+        CLOSE_CODE_REPLACED to "You joined this room somewhere else.",
+        CLOSE_CODE_MISSING to "That room does not exist, or it has ended.",
         4002 to "That room is full.",
-        4003 to "The host removed you from the room.",
+        CLOSE_CODE_KICKED to "The host removed you from the room.",
         CLOSE_CODE_TAKEN to "Could not create a room. Try again.",
     )
 
@@ -34,7 +39,9 @@ internal data class Party(
     val invite: Invite,
     val room: RoomState? = null,
     val isConnected: Boolean = false,
-)
+) {
+    val link get() = invite.link(room?.server?.hasPartyPage == true)
+}
 
 internal data class ChatLine(
     val name: String,
@@ -48,6 +55,7 @@ private class Unconfirmed(val message: ClientMessage, val sentAtMs: Long)
 internal class RoomSession(
     private val scope: CoroutineScope,
     private val connection: RoomConnection,
+    private val store: PartyStore,
     private val now: () -> Long,
 ) {
     private val _party = MutableStateFlow<Party?>(null)
@@ -76,6 +84,7 @@ internal class RoomSession(
 
     private var running: Job? = null
     private var send: ((String) -> Unit)? = null
+    private var key = ""
     private val unconfirmed = mutableListOf<Unconfirmed>()
 
     fun create(relay: String, name: String) = start(Invite.create(relay), name, isCreating = true)
@@ -85,6 +94,7 @@ internal class RoomSession(
     fun leave() {
         send(ClientMessage.Leave)
         stop(null)
+        remember(null)
     }
 
     fun send(message: ClientMessage) {
@@ -110,6 +120,8 @@ internal class RoomSession(
         running = scope.launch { run(invite, name, isCreating) }
     }
 
+    private fun remember(party: SavedParty?) = scope.launch { store.save(party) }
+
     private fun stop(reason: String?) {
         send = null
         _party.value = null
@@ -118,7 +130,7 @@ internal class RoomSession(
     }
 
     private suspend fun run(first: Invite, name: String, isCreating: Boolean) {
-        val key = UUID.randomUUID()
+        key = store.load()?.takeIf { !isCreating && it.invite == first }?.key ?: "${UUID.randomUUID()}"
         var invite = first
         var createTries = 0
         var failures = 0
@@ -135,6 +147,7 @@ internal class RoomSession(
                 _party.value = Party(invite)
                 continue
             }
+            if (code == CLOSE_CODE_MISSING || code == CLOSE_CODE_KICKED) store.save(null)
             endReasons[code]?.let { return stop(it) }
 
             _party.value = _party.value?.copy(isConnected = false)
@@ -180,6 +193,7 @@ internal class RoomSession(
         when (message) {
             is ServerMessage.State -> {
                 confirm(message)
+                _party.value?.takeIf { it.room == null }?.invite?.let { remember(SavedParty(it.relay, it.code, key)) }
                 // This reply may have left the relay before my latest changes reached it.
                 val room = unconfirmed.fold(RoomState(message, now())) { room, mine -> room.after(mine.message, now()) }
                 _party.value = _party.value?.copy(room = room, isConnected = true)

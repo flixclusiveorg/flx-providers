@@ -53,6 +53,9 @@ input::placeholder { color: var(--muted); opacity: 1; }
 #lobby h1 { font-size: clamp(1.6rem, 5.5vw, 2.4rem); line-height: 1.12; font-weight: 700; letter-spacing: -0.02em; text-wrap: balance; overflow-wrap: anywhere; }
 #lobby .screen p { color: var(--muted); margin-top: 8px; min-height: 1.45em; }
 #lobby form, #handoff { margin-top: 32px; display: flex; gap: 8px; }
+#join { flex-wrap: wrap; }
+#join p { flex-basis: 100%; padding-left: 18px; color: var(--muted); }
+#join-button:disabled { opacity: 0.38; cursor: default; }
 #handoff { flex-direction: column; gap: 12px; }
 #handoff p { color: var(--muted); }
 @media (max-width: 480px) {
@@ -131,6 +134,12 @@ aside h1 { flex: 1; min-width: 0; font-size: 1.05rem; line-height: 1.25; }
 #write { display: flex; gap: 8px; padding: 4px 12px max(12px, env(safe-area-inset-bottom)) 16px; }
 #send:disabled { opacity: 0.38; transform: scale(0.85); cursor: default; }
 
+/* In the place of the chat, so that the video stays in sight. */
+#stage { grid-area: 1 / 1; }
+aside, #sync { grid-area: 1 / 2; }
+#sync { border-radius: 28px 0 0 28px; animation: slide-in 0.35s var(--ease); }
+#room.syncing aside { visibility: hidden; }
+
 #floats { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
 
 /* Stacked on an upright phone. One on its side keeps the two next to each other. */
@@ -138,7 +147,7 @@ aside h1 { flex: 1; min-width: 0; font-size: 1.05rem; line-height: 1.25; }
   #room { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); }
   #stage { aspect-ratio: 16 / 9; }
   #room.wide #stage { aspect-ratio: auto; }
-  aside { border-radius: 28px 28px 0 0; animation-name: slide-up; }
+  aside, #sync { grid-area: 2 / 1; border-radius: 28px 28px 0 0; animation-name: slide-up; }
   @keyframes slide-up { from { transform: translateY(40px); opacity: 0; } }
   #status { padding: 12px; }
   #status .bird { width: 44px; height: 44px; margin: 0; }

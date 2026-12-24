@@ -1,12 +1,13 @@
 import { fillAbout, icon, tabTitle } from "./about.js";
 import { FullscreenChat } from "./fullscreen.js";
-import { label, Party } from "./party.js";
+import { clock, label, Party } from "./party.js";
 import { Player } from "./player.js";
 import { Session } from "./session.js";
+import { SubtitleSync } from "./subtitle-sync.js";
 import { host } from "./sync.js";
 
 const EMOJI = ["❤️", "😂", "😮", "😢", "🔥", "👏"];
-const CODE = /^#?([A-HJ-NP-Z2-9]{6})$/i;
+const CODE = /^[#/]([A-HJ-NP-Z2-9]{6})$/i;
 const NAME = "nightjar-name";
 const PANEL = "nightjar-panel";
 const NOTE_MS = 3_500;
@@ -24,7 +25,7 @@ openLobby();
 window.addEventListener("hashchange", () => location.reload());
 
 async function openLobby() {
-  code = CODE.exec(location.hash)?.[1].toUpperCase() ?? null;
+  code = (CODE.exec(location.hash) ?? CODE.exec(location.pathname))?.[1].toUpperCase() ?? null;
   $("lobby").hidden = false;
   if (!code) {
     $("lobby-title").textContent = "Watch together, in sync";
@@ -49,6 +50,7 @@ async function openLobby() {
   $("handoff").hidden = !isPhone;
   $("join").hidden = isPhone;
   $("name").value = localStorage.getItem(NAME) ?? "";
+  checkName();
   if (!isPhone) $("name").focus();
 }
 
@@ -69,11 +71,12 @@ function refuse(title, detail) {
 
 $("code").addEventListener("submit", (event) => {
   event.preventDefault();
-  location.hash = $("code-input").value.toUpperCase();
+  location.href = `/${$("code-input").value.toUpperCase()}`;
 });
 
 $("copy").addEventListener("click", async () => {
-  await navigator.clipboard.writeText(location.href);
+  // Version 0.0.2 of the app only reads this form.
+  await navigator.clipboard.writeText(`${location.origin}/#${code}`);
   $("copy").lastElementChild.textContent = "Invite copied";
 });
 
@@ -83,13 +86,21 @@ $("stay").addEventListener("click", () => {
   $("name").focus();
 });
 
+// Enter does not submit a form whose button is disabled.
+function checkName() {
+  const isMissing = !$("name").value.trim();
+  $("join-button").disabled = isMissing;
+  $("name-hint").hidden = !isMissing;
+}
+$("name").addEventListener("input", checkName);
+
 $("join").addEventListener("submit", (event) => {
   event.preventDefault();
   const name = $("name").value.trim();
   localStorage.setItem(NAME, name);
   $("lobby").hidden = true;
   $("room").hidden = false;
-  enter(name || "Guest");
+  enter(name);
 });
 
 function enter(name) {
@@ -103,6 +114,8 @@ function enter(name) {
   const player = new Player($("player"));
   const party = new Party(session, player);
   const fullscreen = new FullscreenChat(player.element, (text) => session.send({ type: "chat", text }));
+  const syncPanel = $("sync");
+  const sync = new SubtitleSync(syncPanel, player);
   let unread = 0;
   let lastName = null;
   let noteTimer = null;
@@ -133,6 +146,7 @@ function enter(name) {
     party.stop();
     clearTimeout(leaveTimer);
     player.clear();
+    sync.close();
     if (document.fullscreenElement) document.exitFullscreen();
     if (reason === null) sessionStorage.removeItem(code);
     $("room").hidden = true;
@@ -143,7 +157,7 @@ function enter(name) {
     refuse(reason ?? "You left the party", "Reload the page to join again.");
   });
 
-  player.addEventListener("nosubtitle", () => note("Those subtitles did not load. Try others."));
+  player.addEventListener("nosubtitle", ({ detail: name }) => note(`${name ?? "The subtitles"} did not load. Try again, or pick others.`));
   party.addEventListener("announce", ({ detail }) => note(detail));
   party.addEventListener("status", ({ detail: status }) => {
     if (JSON.stringify(status) === JSON.stringify(current)) return;
@@ -227,13 +241,42 @@ function enter(name) {
   $("show-party").addEventListener("click", () => showPanel(true));
   showPanel(localStorage.getItem(PANEL) !== "hidden");
 
+  player.addEventListener("sync", () => {
+    // Upright, the panel would cover the picture.
+    if (player.element.isFullscreenActive() && player.element.clientHeight > player.element.clientWidth) player.element.toggleFullscreen();
+    sync.open();
+  });
+  sync.addEventListener("toggle", () => {
+    layOut();
+    if (!sync.isOpen) player.element.focus();
+  });
+  // Not on a fullscreen event, because an iPhone sends none. There the player fills the page itself.
+  new ResizeObserver(placeSync).observe(player.element);
+
+  /** In fullscreen only what is inside the player shows. */
+  function placeSync() {
+    const { element } = player;
+    const isOver = element.isFullscreenActive();
+    const parent = isOver ? element.shadowRoot : $("room");
+    if (syncPanel.parentNode !== parent) parent.append(syncPanel);
+    syncPanel.classList.toggle("over", isOver);
+    player.keepClear(isOver ? syncPanel.offsetWidth : 0);
+  }
+
+  function layOut() {
+    $("room").classList.toggle("wide", $("party").hidden && !sync.isOpen);
+    $("room").classList.toggle("syncing", sync.isOpen);
+    fullscreen.setPanelHidden($("party").hidden || sync.isOpen);
+    placeSync();
+  }
+
   function showPanel(isShown) {
     localStorage.setItem(PANEL, isShown ? "shown" : "hidden");
     const hadFocus = $("party").contains(document.activeElement) || document.activeElement === $("show-party");
     $("party").hidden = !isShown;
     $("show-party").hidden = isShown;
-    $("room").classList.toggle("wide", !isShown);
-    fullscreen.setPanelHidden(!isShown);
+    sync.close();
+    layOut();
     if (isShown) showUnread(0);
     // On a phone that would open the keyboard.
     if (hadFocus) $(!isShown ? "show-party" : matchMedia("(pointer: coarse)").matches ? "hide-party" : "message").focus();
@@ -376,11 +419,4 @@ function describe({ kind, memberId, name }, room) {
     default:
       return `${name} ${kind}`;
   }
-}
-
-function clock(ms) {
-  const seconds = Math.floor(ms / 1000);
-  const [h, m, s] = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60];
-  const tail = `${String(m).padStart(h ? 2 : 1, "0")}:${String(s).padStart(2, "0")}`;
-  return h ? `${h}:${tail}` : tail;
 }

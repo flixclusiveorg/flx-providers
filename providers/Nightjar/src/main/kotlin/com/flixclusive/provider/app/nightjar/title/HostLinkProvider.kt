@@ -87,6 +87,7 @@ internal class HostLinkProvider(
 
     /** Asks the host for their link and keeps it for [getLinks]. False when there is none that works here. */
     suspend fun borrow(wanted: PartyMedia): Boolean {
+        if (target == null) return false
         val offer = session.askForLink(wanted.season, wanted.episode) ?: return false
         return keep(Lent(wanted, offer))
     }

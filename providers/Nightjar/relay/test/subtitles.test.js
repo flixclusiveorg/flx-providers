@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseSrt, pickTrack } from "../public/subtitles.js";
+import { parseSrt, pickTrack, shift } from "../public/subtitles.js";
 import { toSrt } from "../src/subtitles.js";
 
 const bytes = (text) => new TextEncoder().encode(text);
@@ -43,4 +43,11 @@ test("the page starts with the viewer's language, else the first track", () => {
 test("the page reads what the relay hands out", () => {
   const text = "1\n00:00:01,500 --> 00:00:02,000\n<i>Hi</i>\nyou\n\n2\n01:00:00,000 --> 01:00:01,000\n\n";
   assert.deepEqual(parseSrt(text), [{ start: 1.5, end: 2, text: "Hi\nyou" }]);
+});
+
+test("the page puts lines in order and moves them", () => {
+  const cues = parseSrt("1\n00:00:05,000 --> 00:00:06,000\nB\n\n2\n00:00:01,000 --> 00:00:02,000\nA");
+  assert.deepEqual(cues.map(({ text }) => text), ["A", "B"]);
+  assert.deepEqual(shift(cues, -0.5)[0], { start: 0.5, end: 1.5, text: "A" });
+  assert.equal(shift(cues, 0), cues);
 });

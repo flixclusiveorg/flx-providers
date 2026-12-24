@@ -15,10 +15,11 @@ internal object PrefsKey {
     const val NAME = "nightjar_prefs_name"
     const val RELAY = "nightjar_prefs_relay"
     const val SHARE_LINK = "nightjar_prefs_share_link"
+    const val LAST_PARTY = "nightjar_prefs_last_party"
     const val LAST_INVITE = "nightjar_prefs_last_invite"
 }
 
-private val client by lazy { OkHttpClient.Builder().callTimeout(10, TimeUnit.SECONDS).build() }
+internal val client by lazy { OkHttpClient.Builder().callTimeout(10, TimeUnit.SECONDS).build() }
 
 internal suspend fun isRelay(address: String): Boolean =
     withContext(Dispatchers.IO) {

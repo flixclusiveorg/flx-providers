@@ -114,7 +114,7 @@ export class Party extends EventTarget {
     }
   }
 
-  /** The text of a subtitle that only the host's app can fetch, or null. */
+  /** The text of a subtitle, fetched by the host's app, or null. */
   #askSubtitle(url) {
     return new Promise((resolve) => {
       const done = (text) => {
@@ -195,4 +195,11 @@ export class Party extends EventTarget {
     if (this.#player.isRelayed && shouldPlay(room)) return { text: `Playing through ${name}'s relay`, isQuiet: true, isCalm: true };
     return null;
   }
+}
+
+export function clock(ms) {
+  const seconds = Math.floor(ms / 1000);
+  const [h, m, s] = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60];
+  const tail = `${String(m).padStart(h ? 2 : 1, "0")}:${String(s).padStart(2, "0")}`;
+  return h ? `${h}:${tail}` : tail;
 }

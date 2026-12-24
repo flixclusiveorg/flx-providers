@@ -13,12 +13,14 @@ class InviteTest {
         listOf(
             "nightjar.ana.workers.dev#ABC234",
             "https://nightjar.ana.workers.dev/#abc234",
+            "https://nightjar.ana.workers.dev/ABC234",
+            "Join me: nightjar.ana.workers.dev/abc234.",
             "  Nightjar.Ana.workers.dev#ABC234\n",
             "Join me: nightjar.ana.workers.dev#ABC234 tonight",
         ).forEach { expectThat(Invite.parse(it, savedRelay = "other.dev")).describedAs(it).isEqualTo(invite) }
 
         expectThat(Invite.parse(invite.toString(), null)).isEqualTo(invite)
-        expectThat(Invite.parse(invite.link, null)).isEqualTo(invite)
+        listOf(true, false).forEach { expectThat(Invite.parse(invite.link(it), null)).isEqualTo(invite) }
     }
 
     @Test
@@ -29,7 +31,7 @@ class InviteTest {
 
     @Test
     fun `rejects anything else`() {
-        listOf("", "ABC23", "ABC10O", "ABC2345", "relay.dev", "relay.dev#", "relay.dev#ABC2345", "localhost#ABC234")
+        listOf("", "ABC23", "ABC10O", "ABC2345", "relay.dev", "relay.dev#", "relay.dev#ABC2345", "relay.dev/ABC2345", "localhost#ABC234")
             .forEach { expectThat(Invite.parse(it, savedRelay = "saved.dev")).describedAs(it).isNull() }
     }
 

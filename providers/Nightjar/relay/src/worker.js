@@ -1,8 +1,12 @@
 import { DurableObject } from "cloudflare:workers";
+import { withCard } from "./card.js";
 import { Room } from "./room.js";
 import { createPass, newKey, stream, subtitleHeaders } from "./stream.js";
 
 const PATH = /^\/rooms\/([A-HJ-NP-Z2-9]{6})$/;
+const PAGE = /^\/([A-HJ-NP-Z2-9]{6})$/i;
+// Chat apps that fetch a card do not all ask for a page.
+const CRAWLER = /bot\b|facebookexternalhit|whatsapp/i;
 const KEY = /^[0-9a-f-]{36}$/;
 const MAX_MESSAGE = 32_768; // A stream link can come with many subtitles.
 const MAX_FILE = 1_000_000; // The host can send a guest a subtitle file.
@@ -20,9 +24,11 @@ export default {
 
     // The app asks the same address whether this is a relay.
     if (url.pathname === "/") {
-      const isBrowser = request.headers.get("Accept")?.includes("text/html");
-      return isBrowser ? env.ASSETS.fetch(request) : Response.json({ service: "nightjar", version: 2 });
+      const isPage = request.headers.get("Accept")?.includes("text/html") || CRAWLER.test(request.headers.get("User-Agent"));
+      return isPage ? page(env, url, null) : Response.json({ service: "nightjar", version: 2 });
     }
+    const invited = PAGE.exec(url.pathname)?.[1].toUpperCase();
+    if (invited) return page(env, url, await room(invited).preview());
     if (/^\/(stream|subtitle)\//.test(url.pathname)) return stream(request, (code) => room(code).streamKey());
 
     const code = PATH.exec(url.pathname)?.[1];
@@ -32,9 +38,17 @@ export default {
       return preview ? Response.json(preview) : new Response("Not found", { status: 404 });
     }
     if (!KEY.test(url.searchParams.get("key") ?? "")) return new Response("Not found", { status: 404 });
+    if (!url.searchParams.get("name")?.trim()) return new Response("A name is needed", { status: 400 });
     return room(code).fetch(request);
   },
 };
+
+async function page(env, url, party) {
+  const html = await (await env.ASSETS.fetch(new URL("/", url))).text();
+  return new Response(withCard(html, url, party), {
+    headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
+  });
+}
 
 export class RoomObject extends DurableObject {
   #room = null;
@@ -66,6 +80,7 @@ export class RoomObject extends DurableObject {
     const now = Date.now();
     const { 0: client, 1: server } = new WebSocketPair();
 
+    const hostBefore = this.#room?.hostId;
     const refusal = this.#admit(id, query, now);
     if (refusal) {
       server.accept();
@@ -83,8 +98,9 @@ export class RoomObject extends DurableObject {
     previous.forEach((socket) => socket.close(REPLACED, "replaced"));
 
     const { name } = this.#room.snapshot(now).members.find((m) => m.id === id);
+    const kind = hostBefore && hostBefore !== this.#room.hostId ? "host" : "joined";
     await this.#save();
-    this.#broadcast(now, previous.length ? undefined : { kind: "joined", memberId: id, name });
+    this.#broadcast(now, previous.length ? undefined : { kind, memberId: id, name });
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -168,7 +184,7 @@ export class RoomObject extends DurableObject {
     const state = this.#room.snapshot(now);
     for (const socket of this.ctx.getWebSockets()) {
       const [you] = this.ctx.getTags(socket);
-      if (this.#room.has(you)) deliver(socket, { ...state, you, notice });
+      if (this.#room.has(you)) deliver(socket, { ...state, you, notice, hasPartyPage: true });
     }
   }
 

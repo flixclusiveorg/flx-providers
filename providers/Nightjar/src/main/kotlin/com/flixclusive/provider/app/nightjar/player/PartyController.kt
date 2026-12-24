@@ -286,8 +286,16 @@ internal class PartyController(
     }
 
     private suspend fun sendSubtitle(ask: ServerMessage.AskSubtitle) {
-        val headers = lentSubtitles[ask.url] ?: return
+        val headers = lentSubtitles[ask.url] ?: headersAfterRestart(ask) ?: return
         session.send(ClientMessage.Subtitle(ask.memberId, ask.url, readSubtitle(ask.url, headers)))
+    }
+
+    // The guest may still play a link from before this app restarted.
+    private suspend fun headersAfterRestart(ask: ServerMessage.AskSubtitle): Map<String, String>? {
+        val media = session.party.value?.room?.media ?: return null
+        if (!isSharing()) return null
+        val link = linkFor(ServerMessage.Ask(ask.memberId, media.season, media.episode)) ?: return null
+        return link.headers.forSubtitles().takeIf { link.subtitles.any { it.url == ask.url } }
     }
 
     // The host can change server or provider at any time, often because the old link died.

@@ -40,6 +40,7 @@ import com.flixclusive.provider.app.nightjar.room.Invite
 import com.flixclusive.provider.app.nightjar.room.Member
 import com.flixclusive.provider.app.nightjar.room.Party
 import com.flixclusive.provider.app.nightjar.room.RoomSession
+import com.flixclusive.provider.app.nightjar.room.SavedParty
 import com.flixclusive.provider.app.nightjar.room.parseRelay
 import com.flixclusive.provider.app.nightjar.ui.Brand
 import com.flixclusive.provider.app.nightjar.ui.Field
@@ -56,9 +57,11 @@ import com.flixclusive.provider.extensions.setBool
 import com.flixclusive.provider.extensions.setString
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.io.IOException
 
 private const val MAX_NAME = 24
 private const val CHECK_DELAY_MS = 600L
+private const val RETRY_MS = 5_000L
 private const val CONFIRM_MS = 3_000L
 
 @Composable
@@ -118,7 +121,7 @@ private fun UpdateNote() =
 private fun Lobby(settings: DataStore<Preferences>, session: RoomSession) {
     val scope = rememberCoroutineScope()
     val error by session.error.collectAsStateWithLifecycle()
-    var name by remember { mutableStateOf("") }
+    var name by remember { mutableStateOf<String?>(null) }
     var invite by remember { mutableStateOf("") }
     var relayText by remember { mutableStateOf("") }
     var isGuideOpen by remember { mutableStateOf(false) }
@@ -133,19 +136,23 @@ private fun Lobby(settings: DataStore<Preferences>, session: RoomSession) {
 
     val relay = parseRelay(relayText)
     val parsedInvite = Invite.parse(invite, relay)
-    val displayName = name.trim().ifEmpty { "Guest" }
+    val displayName = name?.trim().orEmpty()
+    val hasName = displayName.isNotEmpty()
+    val detail = if (name == null || hasName) "Everyone stays in sync." else "Enter your name to join or host a party."
 
-    Header(title = "Watch together", detail = error ?: "Everyone stays in sync.", isAlert = error != null) {
+    Header(title = "Watch together", detail = error ?: detail, isAlert = error != null) {
         Field(
-            value = name,
+            value = name.orEmpty(),
             hint = "Your name",
             icon = PartyIcon.PERSON,
             onChange = {
                 name = it.take(MAX_NAME)
-                save(PrefsKey.NAME, name.trim().ifEmpty { null })
+                save(PrefsKey.NAME, it.take(MAX_NAME).trim().ifEmpty { null })
             },
         )
     }
+
+    Rejoin(settings, isEnabled = hasName) { session.join(it, displayName) }
 
     Card {
         Title("Join a party")
@@ -153,7 +160,7 @@ private fun Lobby(settings: DataStore<Preferences>, session: RoomSession) {
         WideButton(
             text = "Join",
             icon = PartyIcon.JOIN,
-            isEnabled = parsedInvite != null,
+            isEnabled = hasName && parsedInvite != null,
             modifier = Modifier.fillMaxWidth(),
             onClick = {
                 parsedInvite?.let {
@@ -190,7 +197,7 @@ private fun Lobby(settings: DataStore<Preferences>, session: RoomSession) {
             WideButton(
                 text = "Create a room",
                 icon = PartyIcon.GROUP,
-                isEnabled = relay != null,
+                isEnabled = hasName && relay != null,
                 modifier = Modifier.weight(1f),
                 onClick = { relay?.let { session.create(it, displayName) } },
             )
@@ -199,6 +206,38 @@ private fun Lobby(settings: DataStore<Preferences>, session: RoomSession) {
     }
 
     if (isGuideOpen) RelayGuide(onDismiss = { isGuideOpen = false })
+}
+
+/** Shown only once the relay says that the room is still there. */
+@Composable
+private fun Rejoin(settings: DataStore<Preferences>, isEnabled: Boolean, onRejoin: (Invite) -> Unit) {
+    val lastParty = remember { LastParty(settings) }
+    val saved by lastParty.saved.collectAsStateWithLifecycle(null)
+    val found by produceState<Pair<SavedParty, RoomPreview>?>(null, saved) {
+        value = null
+        val party = saved ?: return@produceState
+        while (true) {
+            try {
+                value = previewRoom(party)?.let { party to it }
+                if (value == null) lastParty.save(null)
+                return@produceState
+            } catch (_: IOException) {
+                delay(RETRY_MS)
+            }
+        }
+    }
+    val (party, preview) = found ?: return
+    Card {
+        Title("Your last party")
+        Hint(preview.detail)
+        WideButton(
+            text = "Rejoin ${party.code}",
+            icon = PartyIcon.JOIN,
+            isEnabled = isEnabled,
+            modifier = Modifier.fillMaxWidth(),
+            onClick = { onRejoin(party.invite) },
+        )
+    }
 }
 
 /** Null while it is not known. */
@@ -239,7 +278,7 @@ private fun InParty(party: Party, settings: DataStore<Preferences>, session: Roo
         isAlert = isAskingToLeave,
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            WideButton(text = "Invite", icon = PartyIcon.SHARE, modifier = Modifier.weight(1f)) { context.shareInvite(party.invite) }
+            WideButton(text = "Invite", icon = PartyIcon.SHARE, modifier = Modifier.weight(1f)) { context.shareInvite(party) }
             RoundButton(
                 icon = PartyIcon.QR_CODE,
                 description = if (isCodeShown) "Hide the QR code" else "Show a QR code",
@@ -260,14 +299,15 @@ private fun InParty(party: Party, settings: DataStore<Preferences>, session: Roo
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                QrCode(party.invite.link)
+                QrCode(party.link)
                 Hint("Scan it to open the party in a browser.")
             }
         }
     }
 
     if (room == null) return
-    if (!room.isHost && room.media != null) {
+    val isWatching = room.server.members.any { it.id == room.server.you && it.isWatching }
+    if (room.media != null && !(room.isHost && isWatching)) {
         WideButton(text = "Open ${room.media?.label}", icon = PartyIcon.PLAY, modifier = Modifier.fillMaxWidth(), onClick = onOpenTitle)
     }
     Card {

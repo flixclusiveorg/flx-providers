@@ -5,15 +5,15 @@ private const val HOST = """[a-z0-9-]+(?:\.[a-z0-9-]+)+"""
 private const val CODE = "[$ALPHABET]{6}"
 
 private val address = Regex("""^(?:(?:https|wss)://)?($HOST)/?$""", RegexOption.IGNORE_CASE)
-private val invite = Regex("""($HOST)/?#($CODE)\b""", RegexOption.IGNORE_CASE)
+private val invite = Regex("""($HOST)(?:/?#|/)($CODE)\b""", RegexOption.IGNORE_CASE)
 private val codeOnly = Regex("^#?($CODE)$", RegexOption.IGNORE_CASE)
 
 internal data class Invite(
     val relay: String,
     val code: String,
 ) {
-    /** Opens the party in a browser. The app reads it as an invite too. */
-    val link get() = "https://$relay/#$code"
+    /** Opens the party in a browser. The app reads it as an invite too. Only a newer relay has a page for each party. */
+    fun link(hasPartyPage: Boolean) = if (hasPartyPage) "https://$relay/$code" else "https://$relay/#$code"
 
     override fun toString() = "$relay#$code"
 

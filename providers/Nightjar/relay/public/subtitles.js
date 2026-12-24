@@ -10,7 +10,7 @@ export function pickTrack(tracks, language) {
 
 /** Reads the SRT that the relay hands out. */
 export function parseSrt(text) {
-  return text.split(/\n{2,}/).flatMap((block) => {
+  const cues = text.split(/\n{2,}/).flatMap((block) => {
     const lines = block.split("\n");
     const at = lines.findIndex((line) => CUE.test(line));
     if (at < 0) return [];
@@ -18,6 +18,11 @@ export function parseSrt(text) {
     const words = lines.slice(at + 1).join("\n").replace(/<[^>]*>|\{\\[^}]*\}/g, "").trim();
     return words ? [{ start: h1 * 3600 + m1 * 60 + s1 + ms1 / 1000, end: h2 * 3600 + m2 * 60 + s2 + ms2 / 1000, text: words }] : [];
   });
+  return cues.sort((a, b) => a.start - b.start);
+}
+
+export function shift(cues, seconds) {
+  return seconds ? cues.map((cue) => ({ ...cue, start: cue.start + seconds, end: cue.end + seconds })) : cues;
 }
 
 /** Draws subtitles over HLS. The player lists and loads them there, but never shows them. */
@@ -25,33 +30,24 @@ export class HlsSubtitles {
   #element;
   #line = document.createElement("div");
   #cues = [];
-  #src = null;
 
   constructor(element) {
     this.#element = element;
+    // The player's own class, so that its style settings count here too.
+    this.#line.className = "movi-subtitle-line";
     Object.assign(this.#line.style, {
       position: "absolute",
       inset: "auto 5% 12%",
-      textAlign: "center",
-      whiteSpace: "pre-line",
-      font: "500 clamp(18px, 3.2cqw, 40px)/1.35 system-ui, sans-serif",
-      color: "#fff",
-      textShadow: "0 1px 3px rgb(0 0 0 / .9), 0 0 2px rgb(0 0 0 / .9)",
+      marginRight: "var(--nj-side, 0px)",
       pointerEvents: "none",
       zIndex: 2,
     });
     setInterval(() => this.#draw(), TICK_MS);
   }
 
-  /** `src` is null when there is nothing to draw. */
-  async show(src) {
-    if (src === this.#src) return;
-    this.#src = src;
-    this.#cues = [];
-    if (!src) return;
-    (this.#element.shadowRoot ?? this.#element).append(this.#line);
-    const text = await fetch(src).then((response) => (response.ok ? response.text() : ""), () => "");
-    if (src === this.#src) this.#cues = parseSrt(text);
+  show(cues) {
+    this.#cues = cues;
+    if (cues.length) (this.#element.shadowRoot ?? this.#element).append(this.#line);
   }
 
   #draw() {

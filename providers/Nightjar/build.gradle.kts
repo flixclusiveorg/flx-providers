@@ -57,6 +57,16 @@ flxProvider {
     description = "Watch in sync with friends, with chat and reactions."
 
     changelog = """
+        ## 0.0.3
+        - An invite pasted in a chat app shows who is hosting and what is on.
+        - After a restart, the settings offer to rejoin your last party.
+        - A host who drops out gets the role back on return, and an empty room stays for 30 minutes.
+        - Joining and hosting now need a name.
+        - Browser guests see when subtitles are loading or did not load, and can style them on every video.
+        - Browser guests can fix subtitles that run early or late by tapping the line they hear.
+        - Hosts MUST deploy their relay again for all of this except the rejoining and the name in the app.
+        - Guests on version 0.0.2 of the app cannot paste the new invites. They can open the link and press "Copy invite for the app".
+
         ## 0.0.2
         - Friends can watch in a browser, on a computer or a phone. The invite is now a link that opens there.
         - Hosts MUST deploy their relay again for this. Guests on the app are not affected.
@@ -72,7 +82,7 @@ flxProvider {
 
     versionMajor = 0
     versionMinor = 0
-    versionPatch = 2
+    versionPatch = 3
     versionBuild = 0
 
     iconUrl = "https://i.imgur.com/1EOOWvn.png"

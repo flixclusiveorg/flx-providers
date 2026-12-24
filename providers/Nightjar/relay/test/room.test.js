@@ -28,12 +28,12 @@ test("a full room refuses new members but lets known ones back in", () => {
   assert.equal(room.join("m3", "m3", 0), null);
 });
 
-test("names are trimmed, capped and never empty", () => {
+test("names are trimmed and capped", () => {
   const room = new Room();
-  room.join("a", "   ", 0);
+  room.join("a", "  ana ", 0);
   room.join("b", "x".repeat(100), 0);
   const names = room.snapshot(0).members.map((m) => m.name);
-  assert.equal(names[0], "Guest");
+  assert.equal(names[0], "ana");
   assert.equal(names[1].length, 24);
 });
 
@@ -121,6 +121,43 @@ test("a dropped host keeps the role for a short while", () => {
   assert.equal(room.nextAlarm(), 100_000 + OFFLINE_MS);
   room.tick(100_000 + OFFLINE_MS);
   assert.equal(room.snapshot(0).hostId, "ben");
+});
+
+test("a host who dropped out gets the role back", () => {
+  const room = party("ana", "ben", "cy");
+  const drop = (id, now) => (room.disconnect(id, now), room.tick(now + OFFLINE_MS));
+  drop("ana", 0);
+  drop("ben", 100_000);
+  assert.equal(room.snapshot(0).hostId, "cy");
+  room.join("ben", "ben", 200_000);
+  assert.equal(room.snapshot(0).hostId, "cy");
+  const saved = new Room(JSON.parse(JSON.stringify(room)));
+  saved.join("ana", "ana", 200_000);
+  assert.equal(saved.snapshot(0).hostId, "ana");
+});
+
+test("a dropped host does not get back a role that was given away or left", () => {
+  const given = party("ana", "ben", "cy");
+  given.disconnect("ana", 0);
+  given.tick(OFFLINE_MS);
+  given.apply("ben", { type: "host", memberId: "cy" }, OFFLINE_MS);
+  given.join("ana", "ana", 60_000);
+  assert.equal(given.snapshot(0).hostId, "cy");
+
+  const left = party("ana", "ben");
+  left.apply("ana", { type: "leave" }, 0);
+  left.join("ana", "ana", 1000);
+  assert.equal(left.snapshot(0).hostId, "ben");
+});
+
+test("a full room still lets its dropped host in", () => {
+  const room = party(...Array.from({ length: MAX_MEMBERS }, (_, i) => `m${i}`));
+  room.disconnect("m0", 0);
+  room.tick(OFFLINE_MS);
+  assert.equal(room.join("new", "new", 60_000), null);
+  assert.equal(room.join("other", "other", 60_000), "full");
+  assert.equal(room.join("m0", "m0", 60_000), null);
+  assert.equal(room.snapshot(0).hostId, "m0");
 });
 
 test("the room waits for a buffering member, then resumes", () => {

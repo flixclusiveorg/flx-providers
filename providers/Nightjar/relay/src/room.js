@@ -3,7 +3,7 @@ import { toSrt } from "./subtitles.js";
 export const MAX_MEMBERS = 8;
 export const STALL_MS = 15_000;
 export const OFFLINE_MS = 30_000;
-export const EMPTY_ROOM_MS = 5 * 60_000;
+export const EMPTY_ROOM_MS = 30 * 60_000;
 
 const MAX_NAME = 24;
 const MAX_CHAT = 300;
@@ -14,6 +14,7 @@ export class Room {
     this.members = [];
     this.banned = [];
     this.hostId = null;
+    this.awayHostId = null; // Lost the role by dropping out, and gets it back on return.
     this.isLocked = false;
     this.media = null;
     this.mediaAt = null;
@@ -38,7 +39,7 @@ export class Room {
     if (known) {
       Object.assign(known, { name: cleanName(name), offlineSince: null });
     } else {
-      if (this.members.length >= MAX_MEMBERS) return "full";
+      if (this.members.length >= MAX_MEMBERS && id !== this.awayHostId) return "full";
       this.members.push({
         id,
         name: cleanName(name),
@@ -50,6 +51,10 @@ export class Room {
       });
     }
     if (!isWeb && this.#member(this.hostId)?.isWeb) this.hostId = id;
+    if (id === this.awayHostId) {
+      this.hostId = id;
+      this.awayHostId = null;
+    }
     this.hostId ??= id;
     this.emptySince = null;
     return null;
@@ -157,6 +162,7 @@ export class Room {
         const next = this.#member(message.memberId);
         if (!isHost || !next || next === member || next.isWeb) return null;
         this.hostId = next.id;
+        this.awayHostId = null;
         return notice("host", next);
       }
 
@@ -187,6 +193,7 @@ export class Room {
         hasChanged = true;
       }
       if (member.offlineSince !== null && now >= member.offlineSince + OFFLINE_MS) {
+        if (member.id === this.hostId && !member.isWeb) this.awayHostId ??= member.id;
         this.#remove(member.id, now);
         hasChanged = true;
       }
@@ -305,7 +312,7 @@ const texts = (value) => Object.fromEntries(Object.entries(value ?? {}).filter((
 const list = (value) => (Array.isArray(value) ? value : []);
 const text = (value, limit) => (isText(value) ? value.slice(0, limit) : null);
 const image = (value) => (isText(value) && /^https:\/\//i.test(value) ? value : null);
-const cleanName = (name) => (name ?? "").trim().slice(0, MAX_NAME) || "Guest";
+const cleanName = (name) => (name ?? "").trim().slice(0, MAX_NAME);
 
 function readFile(data) {
   if (!isText(data)) return null;

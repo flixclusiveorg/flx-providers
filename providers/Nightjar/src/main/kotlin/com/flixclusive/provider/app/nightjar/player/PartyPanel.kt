@@ -48,7 +48,7 @@ internal class PartyPanel(
     onClose: () -> Unit,
 ) : LinearLayout(activity) {
     private val title = activity.label("", sizeSp = 18f).apply { typeface = mediumFont }
-    private val share = activity.iconButton(PartyIcon.SHARE, "Share invite") { party?.let { activity.shareInvite(it.invite) } }
+    private val share = activity.iconButton(PartyIcon.SHARE, "Share invite") { party?.let { activity.shareInvite(it) } }
     private val lock = activity.iconButton(PartyIcon.UNLOCK, "Lock controls") { toggleLock() }
     private val leave = activity.iconButton(PartyIcon.LEAVE, "Leave the room") { confirmLeave() }
     private val calmDown = Runnable { showLeave(isAsking = false) }

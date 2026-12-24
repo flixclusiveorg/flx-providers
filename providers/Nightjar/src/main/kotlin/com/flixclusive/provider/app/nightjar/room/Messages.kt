@@ -83,6 +83,7 @@ internal sealed interface ServerMessage {
         val waiting: List<String> = emptyList(),
         val members: List<Member> = emptyList(),
         val notice: Notice? = null,
+        val hasPartyPage: Boolean = false,
     ) : ServerMessage
 
     @Serializable
