@@ -9,13 +9,14 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
-import android.view.WindowInsets
 import android.view.animation.LinearInterpolator
 import android.view.animation.OvershootInterpolator
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import com.flixclusive.provider.app.nightjar.room.ChatLine
 import com.flixclusive.provider.app.nightjar.room.Party
 import com.flixclusive.provider.app.nightjar.room.RoomSession
@@ -46,7 +47,7 @@ internal class PartyOverlay(
     private var party: Party? = null
 
     private val onBack =
-        object : OnBackPressedCallback(false) {
+        object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() = guard { closePanel() }
         }
 
@@ -74,13 +75,17 @@ internal class PartyOverlay(
 
         root.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> guard { if (!bubble.isHeld) bubble.place() } }
         notes.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> guard { placeNotes() } }
-        root.setOnApplyWindowInsetsListener { _, insets ->
-            guard { panel.fitKeyboard(insets.keyboardHeight()) }
+        ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
+            guard {
+                val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+                panel.fit(bars, keyboard = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom)
+                bubble.fit(bars)
+            }
             insets
         }
 
         activity.findViewById<ViewGroup>(android.R.id.content).addView(root, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
-        (activity as? ComponentActivity)?.onBackPressedDispatcher?.addCallback(onBack)
+        root.requestApplyInsets()
     }
 
     fun show(party: Party, statusText: String?) {
@@ -135,7 +140,8 @@ internal class PartyOverlay(
     private fun openPanel() {
         if (isPanelOpen) return
         isPanelOpen = true
-        onBack.isEnabled = true
+        // Added on opening, because the latest callback wins and every screen of the app may add its own.
+        (activity as? ComponentActivity)?.onBackPressedDispatcher?.addCallback(onBack)
         bubble.setHidden(true)
 
         scrim.visibility = View.VISIBLE
@@ -149,7 +155,7 @@ internal class PartyOverlay(
     private fun closePanel() {
         if (!isPanelOpen) return
         isPanelOpen = false
-        onBack.isEnabled = false
+        onBack.remove()
         panel.hideKeyboard()
         bubble.setHidden(false)
 
@@ -172,7 +178,3 @@ internal class PartyOverlay(
 
 private fun Activity.isInPictureInPicture() =
     Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode
-
-@Suppress("DEPRECATION")
-private fun WindowInsets.keyboardHeight() =
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) getInsets(WindowInsets.Type.ime()).bottom else systemWindowInsetBottom

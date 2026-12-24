@@ -1,5 +1,6 @@
 package com.flixclusive.provider.app.nightjar.player
 
+import android.app.Activity
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import com.flixclusive.core.util.log.warnLog
@@ -156,8 +157,10 @@ internal class PartyController(
             val screen = HostPlayerLocator.locate()
             if (party.room != null && decider.shouldOpen(party.room, screen != null, wasInStep = aligned != null)) opener.open()
             if (screen == null) {
-                detach()
+                releasePlayer()
                 present(isWatching = false, isBuffering = party.room?.isHost == false && opener.isOpening)
+                HostPlayerLocator.resumedActivity()?.let(::showOverlay)
+                overlay?.show(party, "Connecting…".takeIf { !party.isConnected })
                 return@guard
             }
             attach(screen)
@@ -366,6 +369,8 @@ internal class PartyController(
             engine.allowCorrection()
             step()
         }
+        // Someone who is browsing the app does not need every pause.
+        if (host == null && notice.kind in setOf("paused", "resumed", "seeked", "speed")) return
         if (notice.memberId != room.server.you || notice.kind == "host") {
             guard { overlay?.announce(notice.describe(room), notice.icon) }
         }
@@ -373,24 +378,30 @@ internal class PartyController(
 
     private fun attach(screen: HostScreen) {
         if (host?.player !== screen.player) {
-            detach()
+            releasePlayer()
             host = screen
         }
         // The host can rebuild its player behind the same object. Adding the listener twice has no effect.
         screen.player.addListener(listener)
+        showOverlay(screen.activity)
+    }
 
-        if (overlay?.activity !== screen.activity) {
-            overlay?.remove()
-            overlay = PartyOverlay(screen.activity, session, ::showChat)
-            showChat()
-        }
+    private fun showOverlay(activity: Activity) {
+        if (overlay?.activity === activity) return
+        overlay?.remove()
+        overlay = PartyOverlay(activity, session, ::showChat)
+        showChat()
     }
 
     private fun detach() {
-        guard { host?.player?.removeListener(listener) }
+        releasePlayer()
         guard { overlay?.remove() }
-        host = null
         overlay = null
+    }
+
+    private fun releasePlayer() {
+        guard { host?.player?.removeListener(listener) }
+        host = null
         aligned = null
         isKnownToPlay = false
         stalledSinceMs = null

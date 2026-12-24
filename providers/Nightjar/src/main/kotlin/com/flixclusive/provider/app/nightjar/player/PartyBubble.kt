@@ -10,6 +10,7 @@ import android.view.ViewConfiguration
 import android.view.animation.OvershootInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
+import androidx.core.graphics.Insets
 import coil3.asDrawable
 import coil3.imageLoader
 import coil3.request.ImageRequest
@@ -22,14 +23,19 @@ private const val SIZE_DP = 52
 private const val ICON_DP = 36
 private const val EDGE_DP = 20
 private const val FIRST_TOP_DP = 60
+private const val FIRST_UPRIGHT_FRACTION = 0.7f
 private const val HELD_SCALE = 1.15f
 private const val SNAP_MS = 380L
 private const val IDLE_MS = 4_000L
 private const val IDLE_ALPHA = 0.55f
 
 // Where it was left, so the next episode's player shows it in the same place.
-private var isOnLeft = true
-private var heightFraction: Float? = null
+private class Spot(var isOnLeft: Boolean, var heightFraction: Float?)
+
+private val sidewaysSpot = Spot(isOnLeft = true, heightFraction = null)
+
+// The app's own screens have their back button at the top left.
+private val uprightSpot = Spot(isOnLeft = false, heightFraction = FIRST_UPRIGHT_FRACTION)
 
 /** Tap to open. Hold to pick it up, then drag. It settles at the nearest side. */
 @SuppressLint("ViewConstructor", "ClickableViewAccessibility")
@@ -50,6 +56,7 @@ internal class PartyBubble(context: Context, private val onMoved: () -> Unit) : 
     private var isHidden = false
     private var isPlaced = false
     private var isMoved = false
+    private var bars = Insets.NONE
     private var downX = 0f
     private var downY = 0f
     private var grabX = 0f
@@ -60,7 +67,9 @@ internal class PartyBubble(context: Context, private val onMoved: () -> Unit) : 
 
     var isHeld = false
         private set
-    val isLeft get() = isOnLeft
+    val isLeft get() = spot.isOnLeft
+
+    private val spot get() = (parent as? View).let { if (it != null && it.height > it.width) uprightSpot else sidewaysSpot }
 
     init {
         val face =
@@ -92,13 +101,22 @@ internal class PartyBubble(context: Context, private val onMoved: () -> Unit) : 
         }
     }
 
+    fun fit(bars: Insets) {
+        if (bars == this.bars) return
+        this.bars = bars
+        place()
+    }
+
     fun place(isAnimated: Boolean = false) {
         val area = parent as View? ?: return
         if (area.width == 0 || width == 0 || isHeld) return
         val edge = context.dp(EDGE_DP).toFloat()
         val spareY = (area.height - height).toFloat()
-        val toX = if (isOnLeft) edge else area.width - width - edge
-        val toY = ((heightFraction ?: (context.dp(FIRST_TOP_DP) / spareY)) * spareY).coerceIn(edge, (spareY - edge).coerceAtLeast(edge))
+        val toX = if (spot.isOnLeft) edge + bars.left else area.width - width - edge - bars.right
+        val top = edge + bars.top
+        val toY =
+            ((spot.heightFraction ?: (context.dp(FIRST_TOP_DP) / spareY)) * spareY)
+                .coerceIn(top, (spareY - edge - bars.bottom).coerceAtLeast(top))
         if (isAnimated) {
             animate().x(toX).y(toY).scaleX(1f).scaleY(1f).setDuration(SNAP_MS).setInterpolator(OvershootInterpolator(1.1f))
                 .withEndAction { onMoved() }
@@ -205,8 +223,8 @@ internal class PartyBubble(context: Context, private val onMoved: () -> Unit) : 
     private fun drop() {
         val area = parent as View
         isHeld = false
-        isOnLeft = x + width / 2f < area.width / 2f
-        heightFraction = y / (area.height - height)
+        spot.isOnLeft = x + width / 2f < area.width / 2f
+        spot.heightFraction = y / (area.height - height)
         performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
         place(isAnimated = true)
         wake()

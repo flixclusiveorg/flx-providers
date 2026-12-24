@@ -25,6 +25,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.core.graphics.Insets
 import com.flixclusive.provider.app.nightjar.room.ChatLine
 import com.flixclusive.provider.app.nightjar.room.ClientMessage
 import com.flixclusive.provider.app.nightjar.room.Member
@@ -54,6 +55,13 @@ internal class PartyPanel(
     private val calmDown = Runnable { showLeave(isAsking = false) }
 
     private val members = LinearLayout(activity)
+    private val removeText =
+        activity.label("").apply {
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+        }
+    private val removeRow = LinearLayout(activity).apply { gravity = Gravity.CENTER_VERTICAL }
+    private var removing: Member? = null
     private val empty =
         activity.label("Say hi 👋", color = Brand.mutedText).apply { gravity = Gravity.CENTER }
     private val lines = LinearLayout(activity).apply { orientation = VERTICAL }
@@ -114,6 +122,12 @@ internal class PartyPanel(
             }
         addView(people, LayoutParams(MATCH_PARENT, WRAP_CONTENT).margins(top = 4))
 
+        removeRow.addView(removeText, LayoutParams(0, WRAP_CONTENT, 1f))
+        removeRow.addView(textButton("Cancel", Brand.text, Color.TRANSPARENT) { askToRemove(null) })
+        removeRow.addView(textButton("Remove", Brand.onErrorContainer, Brand.errorContainer) { remove() })
+        addView(removeRow, LayoutParams(MATCH_PARENT, WRAP_CONTENT).margins(start = 20, top = 4, end = 16))
+        askToRemove(null)
+
         val chat = FrameLayout(activity)
         chat.addView(empty, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         chat.addView(scroll, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
@@ -169,10 +183,11 @@ internal class PartyPanel(
     }
 
     // In landscape the keyboard leaves room for little more than the chat.
-    fun fitKeyboard(heightPx: Int) {
-        if (paddingBottom == heightPx) return
-        setPadding(0, 0, 0, heightPx)
-        extras.forEach { it.visibility = if (heightPx > 0) GONE else VISIBLE }
+    fun fit(bars: Insets, keyboard: Int) {
+        val bottom = maxOf(bars.bottom, keyboard)
+        if (paddingTop == bars.top && paddingRight == bars.right && paddingBottom == bottom) return
+        setPadding(0, bars.top, bars.right, bottom)
+        extras.forEach { it.visibility = if (keyboard > 0) GONE else VISIBLE }
         scrollToEnd()
     }
 
@@ -182,6 +197,18 @@ internal class PartyPanel(
         keyboard.hideSoftInputFromWindow(windowToken, 0)
         removeCallbacks(calmDown)
         if (isAskingToLeave) showLeave(isAsking = false)
+        askToRemove(null)
+    }
+
+    private fun askToRemove(member: Member?) {
+        removing = member
+        removeRow.visibility = if (member == null) GONE else VISIBLE
+        if (member != null) removeText.text = "Remove ${member.name}?"
+    }
+
+    private fun remove() {
+        removing?.let { session.send(ClientMessage.Kick(it.id)) }
+        askToRemove(null)
     }
 
     private fun scrollToEnd() = scroll.post { scroll.smoothScrollTo(0, lines.height) }
@@ -219,8 +246,10 @@ internal class PartyPanel(
         val known = shownRoom?.first?.map { it.id }.orEmpty()
         shownRoom = next
         members.removeAllViews()
+        if (!room.isHost || next.first.none { it.id == removing?.id }) askToRemove(null)
         room.server.members.forEach { member ->
-            val view = avatar(member, isHost = member.id == room.server.hostId, isYou = member.id == room.server.you)
+            val isYou = member.id == room.server.you
+            val view = avatar(member, isHost = member.id == room.server.hostId, isYou, canRemove = room.isHost && !isYou)
             members.addView(view, LayoutParams(activity.dp(60), WRAP_CONTENT))
             if (member.id !in known) {
                 view.scaleX = 0f
@@ -230,7 +259,7 @@ internal class PartyPanel(
         }
     }
 
-    private fun avatar(member: Member, isHost: Boolean, isYou: Boolean): View {
+    private fun avatar(member: Member, isHost: Boolean, isYou: Boolean, canRemove: Boolean): View {
         val isHere = member.isOnline && member.isWatching
         val face = FrameLayout(activity)
         face.addView(
@@ -241,15 +270,8 @@ internal class PartyPanel(
             },
             FrameLayout.LayoutParams(activity.dp(40), activity.dp(40)),
         )
-        if (isHost) {
-            val star =
-                ImageView(activity).apply {
-                    setImageDrawable(activity.icon(PartyIcon.STAR, Brand.onAccent, sizeDp = 12))
-                    scaleType = ImageView.ScaleType.CENTER
-                    background = activity.rounded(Brand.accent, radiusDp = 8)
-                }
-            face.addView(star, FrameLayout.LayoutParams(activity.dp(16), activity.dp(16), Gravity.BOTTOM or Gravity.END))
-        }
+        if (isHost) face.addView(mark(PartyIcon.STAR, Brand.onAccent, Brand.accent), markAt(Gravity.BOTTOM))
+        if (canRemove) face.addView(mark(PartyIcon.CLOSE, Brand.onErrorContainer, Brand.errorContainer), markAt(Gravity.TOP))
 
         val name = if (isYou) "You" else member.name
         val state = if (!member.isOnline) "offline" else if (member.isWatching) "watching" else "not watching"
@@ -258,6 +280,11 @@ internal class PartyPanel(
             gravity = Gravity.CENTER_HORIZONTAL
             alpha = if (member.isOnline) 1f else DISABLED_ALPHA
             contentDescription = listOfNotNull(name, "host".takeIf { isHost }, "in a browser".takeIf { member.isWeb }, state).joinToString()
+            if (canRemove) {
+                contentDescription = "Remove $contentDescription"
+                background = pressable(activity.rounded(Color.TRANSPARENT, radiusDp = 12), Brand.accent)
+                setOnClickListener { guard { askToRemove(member) } }
+            }
             addView(face, LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
             addView(
                 activity.label(name, sizeSp = 11f, color = if (isHere) Brand.text else Brand.mutedText).apply {
@@ -272,6 +299,25 @@ internal class PartyPanel(
             }
         }
     }
+
+    private fun mark(icon: PartyIcon, color: Int, fill: Int) =
+        ImageView(activity).apply {
+            setImageDrawable(activity.icon(icon, color, sizeDp = 12))
+            scaleType = ImageView.ScaleType.CENTER
+            background = activity.rounded(fill, radiusDp = 8)
+        }
+
+    private fun markAt(edge: Int) = FrameLayout.LayoutParams(activity.dp(16), activity.dp(16), edge or Gravity.END)
+
+    private fun textButton(text: String, color: Int, fill: Int, onClick: () -> Unit) =
+        activity.label(text, color = color).apply {
+            typeface = mediumFont
+            gravity = Gravity.CENTER
+            minHeight = activity.dp(TOUCH_TARGET_DP)
+            setPadding(activity.dp(16), 0, activity.dp(16), 0)
+            background = pressable(activity.rounded(fill, TOUCH_TARGET_DP / 2), color)
+            setOnClickListener { guard(onClick) }
+        }
 
     private fun reaction(emoji: String): TextView =
         activity.label(emoji, sizeSp = 24f).apply {

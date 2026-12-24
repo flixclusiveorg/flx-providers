@@ -57,6 +57,10 @@ flxProvider {
     description = "Watch in sync with friends, with chat and reactions."
 
     changelog = """
+        ## 0.0.4
+        - The chat stays with you on every screen of the app, not only in the player.
+        - Hosts can remove someone from the chat panel. Tap their picture.
+
         ## 0.0.3
         - An invite pasted in a chat app shows who is hosting and what is on.
         - After a restart, the settings offer to rejoin your last party.
@@ -82,7 +86,7 @@ flxProvider {
 
     versionMajor = 0
     versionMinor = 0
-    versionPatch = 3
+    versionPatch = 4
     versionBuild = 0
 
     iconUrl = "https://i.imgur.com/1EOOWvn.png"
