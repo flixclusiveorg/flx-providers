@@ -94,7 +94,7 @@ private fun Header(title: String, detail: String, isAlert: Boolean = false, cont
             Box(modifier = Modifier.size(64.dp).background(Color(Brand.container), CircleShape), contentAlignment = Alignment.Center) {
                 AsyncImage(model = ICON_URL, contentDescription = null, modifier = Modifier.size(40.dp))
             }
-            Column(modifier = Modifier.weight(1f)) {
+            Column(modifier = Modifier.weight(1f, fill = true)) {
                 Text(text = title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 Text(
                     text = detail,
@@ -197,7 +197,7 @@ private fun Lobby(settings: DataStore<Preferences>, session: RoomSession) {
                 text = "Create a room",
                 icon = PartyIcon.GROUP,
                 isEnabled = hasName && relay != null,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f, fill = true),
                 onClick = { relay?.let { session.create(it, displayName) } },
             )
             RoundButton(PartyIcon.HELP, "How to set up a relay") { isGuideOpen = true }
@@ -275,7 +275,7 @@ private fun InParty(party: Party, settings: DataStore<Preferences>, session: Roo
         isAlert = isAskingToLeave,
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            WideButton(text = "Invite", icon = PartyIcon.SHARE, modifier = Modifier.weight(1f)) { context.shareInvite(party) }
+            WideButton(text = "Invite", icon = PartyIcon.SHARE, modifier = Modifier.weight(1f, fill = true)) { context.shareInvite(party) }
             RoundButton(
                 icon = PartyIcon.QR_CODE,
                 description = if (isCodeShown) "Hide the QR code" else "Show a QR code",
@@ -354,7 +354,7 @@ private fun MemberRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Face(member, isHost)
-        Column(modifier = Modifier.weight(1f)) {
+        Column(modifier = Modifier.weight(1f, fill = true)) {
             Text(text = if (isYou) "You" else member.name, fontWeight = FontWeight.SemiBold)
             val state =
                 when {

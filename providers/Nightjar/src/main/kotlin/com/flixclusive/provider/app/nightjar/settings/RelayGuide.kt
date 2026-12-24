@@ -70,7 +70,7 @@ private fun Step(number: Int, title: String, detail: String) {
         ) {
             Text(text = "$number", style = MaterialTheme.typography.labelLarge, color = colors.primary)
         }
-        Column(modifier = Modifier.weight(1f)) {
+        Column(modifier = Modifier.weight(1f, fill = true)) {
             Text(text = title, style = MaterialTheme.typography.titleSmall)
             Hint(detail)
         }

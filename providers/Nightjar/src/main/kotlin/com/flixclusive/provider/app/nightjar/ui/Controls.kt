@@ -94,7 +94,7 @@ internal fun Field(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             PartyGlyph(icon, tint = Color(Brand.accent))
-            Box(modifier = Modifier.weight(1f)) {
+            Box(modifier = Modifier.weight(1f, fill = true)) {
                 if (value.isEmpty()) Text(text = hint, style = MaterialTheme.typography.bodyLarge, color = Color(Brand.mutedText))
                 input()
             }
@@ -111,7 +111,7 @@ internal fun Toggle(text: String, icon: PartyIcon, isOn: Boolean, onChange: (Boo
         verticalAlignment = Alignment.CenterVertically,
     ) {
         PartyGlyph(icon, tint = Color(if (isOn) Brand.accent else Brand.mutedText))
-        Text(text = text, modifier = Modifier.weight(1f))
+        Text(text = text, modifier = Modifier.weight(1f, fill = true))
         val shift by animateDpAsState(if (isOn) 20.dp else 0.dp, label = "toggle")
         Box(modifier = Modifier.clip(CircleShape).background(Color(if (isOn) Brand.accent else Brand.chip)).size(48.dp, 28.dp).padding(4.dp)) {
             Box(modifier = Modifier.offset(x = shift).size(20.dp).background(Color(if (isOn) Brand.onAccent else Brand.mutedText), CircleShape))
