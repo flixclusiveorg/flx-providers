@@ -9,6 +9,8 @@ import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.os.Build
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
+import android.view.animation.OvershootInterpolator
 import android.view.animation.PathInterpolator
 import android.widget.ImageView
 import android.widget.TextView
@@ -54,6 +56,22 @@ internal fun Context.label(content: String, sizeSp: Float = 14f, color: Int = Br
         text = content
         textSize = sizeSp
         setTextColor(color)
+    }
+
+internal fun Context.emojiButton(emoji: String, onClick: () -> Unit) =
+    label(emoji, sizeSp = 24f).apply {
+        gravity = Gravity.CENTER
+        contentDescription = "React $emoji"
+        background = pressable(rounded(Color.TRANSPARENT, TOUCH_TARGET_DP / 2), Brand.accent)
+        setOnClickListener {
+            guard {
+                onClick()
+                performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                scaleX = 1.45f
+                scaleY = 1.45f
+                animate().scaleX(1f).scaleY(1f).setStartDelay(0).setDuration(ENTER_MS).setInterpolator(OvershootInterpolator(2f))
+            }
+        }
     }
 
 internal fun Context.iconButton(icon: PartyIcon, description: String, onClick: () -> Unit) =

@@ -128,8 +128,19 @@ aside h1 { flex: 1; min-width: 0; font-size: 1.05rem; line-height: 1.25; }
 #chat li.notice { align-self: center; font-size: 0.82rem; color: var(--muted); margin: 6px 0; text-align: center; }
 
 #reactions { display: flex; padding: 4px 12px 0; }
-#reactions button { flex: 1; min-width: 0; padding: 0; background: none; font-size: 1.45rem; }
-#reactions button:active { transform: scale(1.4); }
+#reactions button { position: relative; flex: 1; min-width: 0; padding: 0; background: none; font-size: 1.45rem; }
+#reactions button:not(.edit):active { transform: scale(1.4); }
+#reactions .edit { flex: 0 0 48px; margin-left: auto; color: var(--muted); }
+#reactions kbd { position: absolute; right: calc(50% - 26px); bottom: 5px; font: 600 0.68rem system-ui; color: var(--muted); }
+#reactions .mark { position: absolute; top: 3px; right: calc(50% - 24px); display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--danger); color: var(--on-danger); }
+#reactions .mark svg { width: 12px; height: 12px; }
+#palette { display: grid; grid-template-columns: repeat(8, 1fr); padding: 8px 12px 0; }
+#palette p { grid-column: 1 / -1; margin: 0 0 2px 8px; font-size: 0.78rem; color: var(--muted); }
+#palette button { min-width: 0; min-height: 40px; padding: 0; background: none; font-size: 1.35rem; }
+#palette button:disabled { opacity: 0.3; cursor: default; }
+@media (pointer: coarse) {
+  #reactions kbd { display: none; }
+}
 @media (hover: hover) {
   #reactions button:hover { background: var(--chip); }
 }
@@ -170,7 +181,7 @@ aside, #sync { grid-area: 1 / 2; }
 
 /* The keyboard leaves room for little more than the chat. */
 @media (pointer: coarse) {
-  aside:has(#message:focus) :is(#people, #reactions) { display: none; }
+  aside:has(#message:focus) :is(#people, #palette, #reactions) { display: none; }
 }
 @media (pointer: coarse) and (max-height: 260px) {
   aside:has(#message:focus) header { display: none; }

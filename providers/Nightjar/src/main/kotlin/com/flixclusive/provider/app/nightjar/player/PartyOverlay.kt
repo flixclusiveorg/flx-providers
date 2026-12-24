@@ -20,6 +20,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import com.flixclusive.provider.app.nightjar.room.ChatLine
+import com.flixclusive.provider.app.nightjar.room.ClientMessage
 import com.flixclusive.provider.app.nightjar.room.Party
 import com.flixclusive.provider.app.nightjar.room.RoomSession
 import com.flixclusive.provider.app.nightjar.room.ServerMessage
@@ -38,16 +39,29 @@ internal class PartyOverlay(
     val activity: Activity,
     private val session: RoomSession,
     private val sound: MessageSound,
+    private val reactions: QuickReactions,
     private val onPanelToggled: () -> Unit,
 ) {
     private val root = FrameLayout(activity).apply { clipChildren = false }
-    private val bubble = PartyBubble(activity, ::placeNotes)
+    private val bubble: PartyBubble =
+        PartyBubble(
+            activity,
+            onMoved = ::placeNotes,
+            onHeld = { showReactions() },
+            onDragged = { pill.close() },
+            onLetGo = { pill.stayOpen() },
+        )
+    private val pill =
+        ReactionPill(activity, { session.send(ClientMessage.React(it)) }) { isOpen ->
+            bubble.showCross(isOpen)
+            placeNotes()
+        }
     private val status = NoteView(activity)
     private val announcement = NoteView(activity)
     private val notes = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
     private val hideAnnouncement = Runnable { announcement.show(null, null) }
     private val scrim = View(activity)
-    private val panel = PartyPanel(activity, session, sound, ::closePanel)
+    private val panel = PartyPanel(activity, session, sound, reactions, ::closePanel)
     private var party: Party? = null
 
     private val onBack =
@@ -63,9 +77,9 @@ internal class PartyOverlay(
             notes.addView(it, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { bottomMargin = activity.dp(6) })
         }
         root.addView(notes, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
+        root.addView(pill, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
         root.addView(bubble, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
-        bubble.contentDescription = "Party chat"
-        bubble.setOnClickListener { guard { openPanel() } }
+        bubble.setOnClickListener { guard { if (pill.isOpen) pill.close() else openPanel() } }
 
         scrim.setBackgroundColor(Color.BLACK)
         scrim.alpha = 0f
@@ -142,6 +156,7 @@ internal class PartyOverlay(
     fun remove() {
         onBack.remove()
         announcement.removeCallbacks(hideAnnouncement)
+        pill.close()
         bubble.release()
         panel.hideKeyboard()
         (root.parent as? ViewGroup)?.removeView(root)
@@ -153,6 +168,7 @@ internal class PartyOverlay(
         // Added on opening, because the latest callback wins and every screen of the app may add its own.
         (activity as? ComponentActivity)?.onBackPressedDispatcher?.addCallback(onBack)
         bubble.setHidden(true)
+        pill.close()
 
         scrim.visibility = View.VISIBLE
         scrim.animate().alpha(SCRIM_ALPHA).setDuration(ENTER_MS).withEndAction(null)
@@ -175,9 +191,16 @@ internal class PartyOverlay(
         onPanelToggled()
     }
 
+    private fun showReactions() {
+        pill.open(reactions.chosen, isFromLeft = bubble.isLeft)
+        val gap = activity.dp(10)
+        pill.x = if (bubble.isLeft) bubble.x + bubble.width + gap else bubble.x - pill.measuredWidth - gap
+        pill.y = bubble.y + (bubble.height - pill.measuredHeight) / 2f
+    }
+
     // Beside the bubble, on the side facing the middle of the screen.
     private fun placeNotes() {
-        notes.animate().alpha(if (bubble.isHeld) 0f else 1f).setDuration(EXIT_MS)
+        notes.animate().alpha(if (bubble.isHeld || pill.isOpen) 0f else 1f).setDuration(EXIT_MS)
         if (bubble.isHeld) return
         val gap = activity.dp(10)
         notes.gravity = if (bubble.isLeft) Gravity.LEFT else Gravity.RIGHT

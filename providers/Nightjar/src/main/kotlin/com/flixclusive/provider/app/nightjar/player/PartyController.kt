@@ -49,6 +49,7 @@ internal class PartyController(
     private val isSharing: suspend () -> Boolean,
     startSharing: suspend () -> Unit,
     private val sound: MessageSound,
+    private val reactions: QuickReactions,
     private val now: () -> Long,
 ) {
     private val engine = SyncEngine()
@@ -392,7 +393,7 @@ internal class PartyController(
     private fun showOverlay(activity: Activity) {
         if (overlay?.activity === activity) return
         overlay?.remove()
-        overlay = PartyOverlay(activity, session, sound, ::showChat)
+        overlay = PartyOverlay(activity, session, sound, reactions, ::showChat)
         showChat()
     }
 

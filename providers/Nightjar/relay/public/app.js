@@ -3,11 +3,11 @@ import { FullscreenChat } from "./fullscreen.js";
 import { clock, label, Party } from "./party.js";
 import { Player } from "./player.js";
 import { Session } from "./session.js";
+import { loadReactions, MAX_REACTIONS, PALETTE, saveReactions, toggled } from "./reactions.js";
 import { MessageSound } from "./sound.js";
 import { SubtitleSync } from "./subtitle-sync.js";
 import { host } from "./sync.js";
 
-const EMOJI = ["❤️", "😂", "😮", "😢", "🔥", "👏"];
 const CODE = /^[#/]([A-HJ-NP-Z2-9]{6})$/i;
 const NAME = "nightjar-name";
 const PANEL = "nightjar-panel";
@@ -119,6 +119,8 @@ function enter(name) {
   const syncPanel = $("sync");
   const sync = new SubtitleSync(syncPanel, player);
   const sound = new MessageSound();
+  let reactions = loadReactions();
+  let isEditing = false;
   let unread = 0;
   let lastName = null;
   let noteTimer = null;
@@ -150,6 +152,7 @@ function enter(name) {
 
   session.addEventListener("end", ({ detail: reason }) => {
     party.stop();
+    window.removeEventListener("keydown", onReactionKey, true);
     clearTimeout(leaveTimer);
     player.clear();
     sync.close();
@@ -237,11 +240,9 @@ function enter(name) {
     $("room").style.height = `${visualViewport.height}px`;
     window.scrollTo(0, 0);
   });
-  for (const emoji of EMOJI) {
-    const button = Object.assign(element("button", "", emoji), { type: "button", ariaLabel: `React ${emoji}` });
-    button.addEventListener("click", () => session.send({ type: "react", emoji }));
-    $("reactions").append(button);
-  }
+  showReactions();
+  // Before the player, which has shortcuts of its own.
+  window.addEventListener("keydown", onReactionKey, true);
   $("sound").addEventListener("click", () => {
     sound.toggle();
     showSound();
@@ -301,6 +302,63 @@ function enter(name) {
     $("title").title = media ? label(media) : "";
     $("title-text").textContent = isAsking ? "Tap again to leave" : media ? label(media) : `${host(session.room)?.name ?? "The"} party`;
     document.title = `${unread ? `(${unread}) ` : ""}${tabTitle(media)}`;
+  }
+
+  function onReactionKey(event) {
+    if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || $("about").open) return;
+    if (event.composedPath()[0].matches?.("input, textarea, select, [contenteditable]")) return;
+    const number = Number(event.key);
+    if (!(number >= 1 && number <= MAX_REACTIONS)) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    const emoji = reactions[number - 1];
+    if (emoji && !event.repeat) session.send({ type: "react", emoji });
+  }
+
+  function showReactions() {
+    const button = (text, label, onClick) => {
+      const made = Object.assign(element("button", "", text), { type: "button", ariaLabel: label, title: label });
+      made.addEventListener("click", onClick);
+      return made;
+    };
+    const change = (emoji) => {
+      reactions = toggled(reactions, emoji);
+      saveReactions(reactions);
+      showReactions();
+    };
+    const edit = button("", isEditing ? "Done" : "Change reactions", () => {
+      isEditing = !isEditing;
+      showReactions();
+      $("reactions").lastElementChild.focus();
+    });
+    edit.className = "icon edit";
+    edit.append(icon(isEditing ? "check" : "edit"));
+
+    $("reactions").replaceChildren(
+      ...reactions.map((emoji, i) => {
+        if (!isEditing) {
+          const made = button(emoji, `React ${emoji}`, () => session.send({ type: "react", emoji }));
+          made.title = `Press ${i + 1}`;
+          made.append(element("kbd", "", i + 1));
+          return made;
+        }
+        const made = button(emoji, `Remove ${emoji}`, () => change(emoji));
+        const mark = element("span", "mark");
+        mark.append(icon("close"));
+        made.append(mark);
+        return made;
+      }),
+      edit,
+    );
+    $("palette").hidden = !isEditing;
+    $("palette").replaceChildren(
+      element("p", "", reactions.length === MAX_REACTIONS ? "Remove one below to add another" : `Pick up to ${MAX_REACTIONS} reactions`),
+      ...PALETTE.map((emoji) => {
+        const made = button(emoji, `Add ${emoji}`, () => change(emoji));
+        made.disabled = reactions.length === MAX_REACTIONS || reactions.includes(emoji);
+        return made;
+      }),
+    );
   }
 
   function showSound() {

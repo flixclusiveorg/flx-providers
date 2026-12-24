@@ -37,9 +37,15 @@ private val sidewaysSpot = Spot(isOnLeft = true, heightFraction = null)
 // The app's own screens have their back button at the top left.
 private val uprightSpot = Spot(isOnLeft = false, heightFraction = FIRST_UPRIGHT_FRACTION)
 
-/** Tap to open. Hold to pick it up, then drag. It settles at the nearest side. */
+/** Tap to open. Hold for the reactions, or to pick it up and drag. It settles at the nearest side. */
 @SuppressLint("ViewConstructor", "ClickableViewAccessibility")
-internal class PartyBubble(context: Context, private val onMoved: () -> Unit) : FrameLayout(context) {
+internal class PartyBubble(
+    context: Context,
+    private val onMoved: () -> Unit,
+    private val onHeld: () -> Unit,
+    private val onDragged: () -> Unit,
+    private val onLetGo: () -> Unit,
+) : FrameLayout(context) {
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
     private val badge =
         context.label("", sizeSp = 11f, color = Brand.onAccent).apply {
@@ -52,10 +58,22 @@ internal class PartyBubble(context: Context, private val onMoved: () -> Unit) : 
             scaleY = 0f
         }
 
+    private val cross =
+        ImageView(context).apply {
+            scaleType = ImageView.ScaleType.CENTER
+            setImageDrawable(context.icon(PartyIcon.CLOSE, sizeDp = 26))
+            background = context.rounded(Brand.chip, SIZE_DP / 2)
+            elevation = context.dp(6).toFloat()
+            alpha = 0f
+            rotation = -90f
+        }
+
+    private var isCross = false
     private var unread = 0
     private var isHidden = false
     private var isPlaced = false
     private var isMoved = false
+    private var isDragged = false
     private var bars = Insets.NONE
     private var downX = 0f
     private var downY = 0f
@@ -63,7 +81,7 @@ internal class PartyBubble(context: Context, private val onMoved: () -> Unit) : 
     private var grabY = 0f
 
     private val pickUp = Runnable { guard { hold() } }
-    private val dim = Runnable { if (unread == 0 && !isHidden && !isHeld) animate().alpha(IDLE_ALPHA).setDuration(ENTER_MS) }
+    private val dim = Runnable { if (unread == 0 && !isHidden && !isHeld && !isCross) animate().alpha(IDLE_ALPHA).setDuration(ENTER_MS) }
 
     var isHeld = false
         private set
@@ -87,9 +105,11 @@ internal class PartyBubble(context: Context, private val onMoved: () -> Unit) : 
         clipChildren = false
         clipToPadding = false
         addView(face, LayoutParams(context.dp(SIZE_DP), context.dp(SIZE_DP)))
+        addView(cross, LayoutParams(context.dp(SIZE_DP), context.dp(SIZE_DP)))
         addView(badge, LayoutParams(LayoutParams.WRAP_CONTENT, context.dp(18), Gravity.TOP or Gravity.END))
         badge.elevation = context.dp(7).toFloat()
 
+        contentDescription = "Party chat"
         isClickable = true
         isFocusable = true
         alpha = 0f
@@ -140,6 +160,14 @@ internal class PartyBubble(context: Context, private val onMoved: () -> Unit) : 
         if (!hidden) wake()
     }
 
+    /** Takes the place of the bird while a tap closes the reactions. */
+    fun showCross(isShown: Boolean) {
+        isCross = isShown
+        contentDescription = if (isShown) "Close reactions" else "Party chat"
+        cross.animate().alpha(if (isShown) 1f else 0f).rotation(if (isShown) 0f else -90f).setDuration(EXIT_MS).setInterpolator(enterEasing)
+        if (!isHidden) wake()
+    }
+
     fun setUnread(count: Int) {
         if (count == unread) return
         val hasNew = count > unread
@@ -179,7 +207,11 @@ internal class PartyBubble(context: Context, private val onMoved: () -> Unit) : 
             }
             MotionEvent.ACTION_MOVE ->
                 if (isHeld) {
-                    drag(event)
+                    if (!isDragged && hypot(event.rawX - downX, event.rawY - downY) > slop) {
+                        isDragged = true
+                        onDragged()
+                    }
+                    if (isDragged) drag(event)
                 } else if (hypot(event.rawX - downX, event.rawY - downY) > slop) {
                     isMoved = true
                     isPressed = false
@@ -207,11 +239,13 @@ internal class PartyBubble(context: Context, private val onMoved: () -> Unit) : 
 
     private fun hold() {
         isHeld = true
+        isDragged = false
         isPressed = false
         performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
         animate().scaleX(HELD_SCALE).scaleY(HELD_SCALE).alpha(1f).setDuration(EXIT_MS).setInterpolator(OvershootInterpolator(2f))
             .withEndAction(null)
         onMoved()
+        onHeld()
     }
 
     private fun drag(event: MotionEvent) {
@@ -223,9 +257,12 @@ internal class PartyBubble(context: Context, private val onMoved: () -> Unit) : 
     private fun drop() {
         val area = parent as View
         isHeld = false
-        spot.isOnLeft = x + width / 2f < area.width / 2f
-        spot.heightFraction = y / (area.height - height)
-        performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        if (isDragged) {
+            spot.isOnLeft = x + width / 2f < area.width / 2f
+            spot.heightFraction = y / (area.height - height)
+            performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        }
+        onLetGo()
         place(isAnimated = true)
         wake()
     }

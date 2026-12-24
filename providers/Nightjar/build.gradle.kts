@@ -57,6 +57,12 @@ flxProvider {
     description = "Watch in sync with friends, with chat and reactions."
 
     changelog = """
+        ## 0.0.6
+        - Pick your own reactions, up to four. The pencil in the chat changes them.
+        - Hold the chat bubble to react without opening the chat. Drag it to move it, as before.
+        - In a browser, the keys 1 to 4 send your reactions.
+        - Hosts MUST deploy their relay again for all of this. An old relay drops the new reactions.
+
         ## 0.0.5
         - A message from someone else makes a short knocking sound. The bell in the chat turns it off.
         - Hosts MUST deploy their relay again for the sound in the browser.
@@ -90,7 +96,7 @@ flxProvider {
 
     versionMajor = 0
     versionMinor = 0
-    versionPatch = 5
+    versionPatch = 6
     versionBuild = 0
 
     iconUrl = "https://i.imgur.com/1EOOWvn.png"

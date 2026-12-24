@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
 import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.drawable.GradientDrawable
 import android.text.Editable
 import android.text.InputFilter
@@ -40,13 +41,13 @@ private const val MAX_CHAT = 300
 private const val CONFIRM_MS = 3_000L
 private const val CORNER_DP = 28
 private const val DISABLED_ALPHA = 0.38f
-private val reactions = listOf("❤️", "😂", "😮", "😢", "🔥", "👏")
 
 @SuppressLint("ViewConstructor")
 internal class PartyPanel(
     private val activity: Activity,
     private val session: RoomSession,
     private val sound: MessageSound,
+    private val reactions: QuickReactions,
     onClose: () -> Unit,
 ) : LinearLayout(activity) {
     private val title = activity.label("", sizeSp = 18f).apply { typeface = mediumFont }
@@ -95,6 +96,11 @@ internal class PartyPanel(
                 action == EditorInfo.IME_ACTION_SEND
             }
         }
+    private val quick = LinearLayout(activity)
+    private val paletteRow = LinearLayout(activity)
+    private val palette = LinearLayout(activity).apply { orientation = VERTICAL }
+    private val paletteHint = activity.label("", sizeSp = 12f, color = Brand.mutedText)
+    private var isEditingReactions = false
     private val extras = mutableListOf<View>()
     private var party: Party? = null
     private var shownRoom: Pair<List<Member>, String?>? = null
@@ -143,9 +149,24 @@ internal class PartyPanel(
         chat.addView(scroll, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         addView(chat, LayoutParams(MATCH_PARENT, 0, 1f).margins(start = 16, top = 8, end = 16))
 
-        val emoji = LinearLayout(activity)
-        reactions.forEach { emoji.addView(reaction(it), LayoutParams(0, activity.dp(TOUCH_TARGET_DP), 1f)) }
+        reactionPalette.filter(Paint()::hasGlyph).forEach { emoji ->
+            val add = activity.emojiButton(emoji) { toggleReaction(emoji) }
+            add.contentDescription = "Add $emoji"
+            add.tag = emoji
+            paletteRow.addView(add, square())
+        }
+        val scroller =
+            HorizontalScrollView(activity).apply {
+                isHorizontalScrollBarEnabled = false
+                addView(paletteRow)
+            }
+        palette.addView(paletteHint, LayoutParams(WRAP_CONTENT, WRAP_CONTENT).margins(start = 8))
+        palette.addView(scroller)
+        val emoji = LinearLayout(activity).apply { orientation = VERTICAL }
+        emoji.addView(palette)
+        emoji.addView(quick)
         addView(emoji, LayoutParams(MATCH_PARENT, WRAP_CONTENT).margins(start = 12, top = 4, end = 12))
+        editReactions(false)
 
         val write = LinearLayout(activity).apply { gravity = Gravity.BOTTOM }
         write.addView(input, LayoutParams(0, WRAP_CONTENT, 1f))
@@ -208,6 +229,7 @@ internal class PartyPanel(
         removeCallbacks(calmDown)
         if (isAskingToLeave) showLeave(isAsking = false)
         askToRemove(null)
+        if (isEditingReactions) editReactions(false)
     }
 
     private fun askToRemove(member: Member?) {
@@ -329,21 +351,47 @@ internal class PartyPanel(
             setOnClickListener { guard(onClick) }
         }
 
-    private fun reaction(emoji: String): TextView =
-        activity.label(emoji, sizeSp = 24f).apply {
-            gravity = Gravity.CENTER
-            contentDescription = "React $emoji"
-            background = pressable(activity.rounded(Color.TRANSPARENT, TOUCH_TARGET_DP / 2), Brand.accent)
-            setOnClickListener {
-                guard {
-                    session.send(ClientMessage.React(emoji))
-                    performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                    scaleX = 1.45f
-                    scaleY = 1.45f
-                    animate().scaleX(1f).scaleY(1f).setDuration(ENTER_MS).setInterpolator(OvershootInterpolator(2f))
-                }
+    private fun editReactions(isEditing: Boolean) {
+        isEditingReactions = isEditing
+        palette.visibility = if (isEditing) VISIBLE else GONE
+        showReactions()
+    }
+
+    private fun showReactions() {
+        quick.removeAllViews()
+        reactions.chosen.forEach { emoji ->
+            val slot = FrameLayout(activity)
+            val button = activity.emojiButton(emoji) { if (isEditingReactions) toggleReaction(emoji) else session.send(ClientMessage.React(emoji)) }
+            slot.addView(button, FrameLayout.LayoutParams(activity.dp(TOUCH_TARGET_DP), MATCH_PARENT, Gravity.CENTER))
+            if (isEditingReactions) {
+                button.contentDescription = "Remove $emoji"
+                val remove = mark(PartyIcon.CLOSE, Brand.onErrorContainer, Brand.errorContainer)
+                remove.translationX = activity.dp(15).toFloat()
+                remove.translationY = -activity.dp(14).toFloat()
+                slot.addView(remove, FrameLayout.LayoutParams(activity.dp(16), activity.dp(16), Gravity.CENTER))
             }
+            quick.addView(slot, LayoutParams(0, activity.dp(TOUCH_TARGET_DP), 1f))
         }
+        val icon = if (isEditingReactions) PartyIcon.CHECK else PartyIcon.EDIT
+        val text = if (isEditingReactions) "Done" else "Change reactions"
+        val edit = activity.iconButton(icon, text) { editReactions(!isEditingReactions) }
+        edit.look(icon, text, Brand.mutedText)
+        if (reactions.chosen.isEmpty()) quick.addView(View(activity), LayoutParams(0, 1, 1f))
+        quick.addView(edit, square())
+
+        val isFull = reactions.chosen.size == MAX_REACTIONS
+        paletteHint.text = if (isFull) "Remove one below to add another" else "Pick up to $MAX_REACTIONS reactions"
+        for (i in 0 until paletteRow.childCount) {
+            val view = paletteRow.getChildAt(i)
+            view.isEnabled = !isFull && view.tag !in reactions.chosen
+            view.alpha = if (view.isEnabled) 1f else DISABLED_ALPHA
+        }
+    }
+
+    private fun toggleReaction(emoji: String) {
+        reactions.toggle(emoji)
+        showReactions()
+    }
 
     private fun showSend(isAnimated: Boolean) {
         val canSend = input.text.isNotBlank()

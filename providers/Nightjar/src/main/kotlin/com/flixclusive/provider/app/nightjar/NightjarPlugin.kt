@@ -8,6 +8,7 @@ import com.flixclusive.provider.FlixclusiveProvider
 import com.flixclusive.provider.ProviderPlugin
 import com.flixclusive.provider.app.nightjar.player.MessageSound
 import com.flixclusive.provider.app.nightjar.player.PartyController
+import com.flixclusive.provider.app.nightjar.player.QuickReactions
 import com.flixclusive.provider.app.nightjar.room.RoomSession
 import com.flixclusive.provider.app.nightjar.room.WebSocketConnection
 import com.flixclusive.provider.app.nightjar.settings.LastParty
@@ -41,7 +42,8 @@ class NightjarPlugin : ProviderPlugin() {
         TitleOpener(session, scope, hostLinks) { id }
             .also {
                 val sound = MessageSound(scope, settings)
-                PartyController(session, scope, it, hostLinks, isSharing, startSharing, sound, SystemClock::elapsedRealtime).start()
+                val reactions = QuickReactions(scope, settings)
+                PartyController(session, scope, it, hostLinks, isSharing, startSharing, sound, reactions, SystemClock::elapsedRealtime).start()
             }
     }
 

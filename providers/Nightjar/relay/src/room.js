@@ -7,7 +7,7 @@ export const EMPTY_ROOM_MS = 30 * 60_000;
 
 const MAX_NAME = 24;
 const MAX_CHAT = 300;
-const EMOJI = ["❤️", "😂", "😮", "😢", "🔥", "👏"];
+const ONE_EMOJI = /^\p{RGI_Emoji}$/v;
 
 export class Room {
   constructor(saved = {}) {
@@ -113,7 +113,7 @@ export class Room {
       }
 
       case "react":
-        return EMOJI.includes(message.emoji)
+        return isEmoji(message.emoji)
           ? { event: { type: "react", memberId: id, name: member.name, emoji: message.emoji } }
           : null;
 
@@ -367,3 +367,5 @@ function cleanMedia(media) {
     providerId: isText(media.providerId) ? media.providerId.slice(0, 100) : null,
   };
 }
+
+export const isEmoji = (value) => typeof value === "string" && ONE_EMOJI.test(value);
