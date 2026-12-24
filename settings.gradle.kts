@@ -48,6 +48,9 @@ include(
     "Nightjar",
 )
 
+// Only for testing. CI publishes every provider it builds.
+if (System.getenv("CI") == null) include("Dummy")
+
 
 /**
  * This is required because providers are in the ExampleProviders/kotlin subdirectory.
