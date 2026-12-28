@@ -1,5 +1,6 @@
 package com.flixclusive.provider.app.nightjar.title
 
+import com.flixclusive.model.media.PartialMedia
 import com.flixclusive.model.media.Show
 import com.flixclusive.model.media.common.tv.Season
 import com.flixclusive.provider.ProviderPlugin
@@ -13,6 +14,7 @@ import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import strikt.api.expectThat
+import strikt.assertions.isA
 import strikt.assertions.isEqualTo
 import strikt.assertions.isNotNull
 import strikt.assertions.isNull
@@ -62,5 +64,23 @@ class TitleFinderTest {
     fun `finds nothing without a provider that knows the title, or in itself`() = runTest {
         expectThat(finder.find(target, listOf(plugin("a", match = matcher(null)), plugin("own", match = matcher(found("own")))))).isNull()
         expectThat(finder.find(movie("Dune"), emptyList())).isNull()
+    }
+
+    @Test
+    fun `leaves the seasons out when the app can load them again`() = runTest {
+        val show = found("host").copy(customProperties = mapOf("addon" to "one"))
+        val metadata = mockk<MediaMetadataProviderApi> { coEvery { getShow(any()) } returns show }
+        expectThat(finder.find(target, listOf(plugin("host", metadata)))?.media).isA<PartialMedia>().and {
+            get { id }.isEqualTo(show.id)
+            get { providerId }.isEqualTo("host")
+            get { externalIds }.isEqualTo(show.externalIds)
+            get { customProperties }.isEqualTo(show.customProperties)
+        }
+    }
+
+    @Test
+    fun `keeps the seasons when the app cannot load them again`() = runTest {
+        val show = found("tmdb")
+        expectThat(finder.find(target, listOf(plugin("tmdb", match = matcher(show))))?.media).isA<Show>().get { seasons }.isEqualTo(show.seasons)
     }
 }

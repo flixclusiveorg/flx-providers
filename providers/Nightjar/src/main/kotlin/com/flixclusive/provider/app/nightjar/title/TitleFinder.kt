@@ -37,7 +37,7 @@ internal class TitleFinder(private val context: Context, private val ownId: Stri
                 val media = load(provider, target)?.takeIf { it.toPartyMedia().matches(target) != MediaMatch.OTHER }
                 when (media) {
                     null -> null
-                    is Show -> episode(provider, media, target)?.let { FoundTitle(media, it) }
+                    is Show -> episode(provider, media, target)?.let { FoundTitle(sheetMedia(provider, media), it) }
                     else -> FoundTitle(media, null)
                 }
             }
@@ -59,6 +59,11 @@ internal class TitleFinder(private val context: Context, private val ownId: Stri
         val ids = target.externalIds()
         return ids.takeIf { it.isNotEmpty() }?.let { api.getById(target.type, it) }
             ?: api.getByFuzzy(RoomTitles.partial(target, target.mediaId.orEmpty(), provider.id))
+    }
+
+    private suspend fun sheetMedia(provider: InstalledPlugin, show: Show): MediaMetadata {
+        val canReload = provider.hasMetadata && show.providerId == provider.id && provider.plugin.getMetadataApi(context) != null
+        return if (canReload) RoomTitles.partial(show) else show
     }
 
     private suspend fun episode(provider: InstalledPlugin, show: Show, target: PartyMedia): Episode? {

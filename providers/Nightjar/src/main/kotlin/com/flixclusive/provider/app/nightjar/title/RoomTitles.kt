@@ -32,6 +32,27 @@ internal object RoomTitles {
             releaseDate = target.year?.let(::startOf),
         )
 
+    fun partial(show: Show) =
+        PartialMedia(
+            type = show.type,
+            id = show.id,
+            title = show.title,
+            providerId = show.providerId,
+            posterImage = show.posterImage,
+            adult = show.adult,
+            externalIds = show.externalIds,
+            customProperties = show.customProperties,
+            genres = show.genres,
+            homePage = show.homePage,
+            backdropImage = show.backdropImage,
+            logoImage = show.logoImage,
+            releaseDate = show.releaseDate,
+            rating = show.rating,
+            language = show.language,
+            overview = show.overview,
+            certification = show.certification,
+        )
+
     fun own(target: PartyMedia, providerId: String): MediaMetadata {
         val slug = target.title.lowercase().filter { it.isLetterOrDigit() }
         val media = partial(target, "$OWN_ID$slug${target.year ?: ""}", providerId)
