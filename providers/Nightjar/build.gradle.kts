@@ -57,6 +57,9 @@ flxProvider {
     description = "Watch in sync with friends, with chat and reactions."
 
     changelog = """
+        ## 0.0.7
+        - Opening a very long show from a party is less likely to crash the app.
+
         ## 0.0.6
         - Pick your own reactions, up to four. The pencil in the chat changes them.
         - Hold the chat bubble to react without opening the chat. Drag it to move it, as before.
@@ -96,7 +99,7 @@ flxProvider {
 
     versionMajor = 0
     versionMinor = 0
-    versionPatch = 6
+    versionPatch = 7
     versionBuild = 0
 
     iconUrl = "https://i.imgur.com/1EOOWvn.png"
