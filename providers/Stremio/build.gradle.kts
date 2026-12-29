@@ -55,6 +55,10 @@ flxProvider {
     """.trimIndent()
 
     changelog = """
+        ## 1.3.6
+        - Fixed a crash in settings after updating an add-on.
+
+        ## 1.3.5
         - Allow all possible stream URIs
         - Updated to Core Stubs SDK v1.3.0
         - Brought this back just for testing - might remove again if I don't have time to maintain it
@@ -62,8 +66,8 @@ flxProvider {
 
     versionMajor = 1
     versionMinor = 3
-    versionPatch = 5
-    versionBuild = 3
+    versionPatch = 6
+    versionBuild = 0
 
     // Extra authors for specific provider
     // author(
