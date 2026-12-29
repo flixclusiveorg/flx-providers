@@ -29,14 +29,21 @@ dependencies {
     compileOnly(libs.kotlinx.coroutines)
 
     testCompileOnly(libs.okhttp)
-    testCompileOnly(libs.junit.jupiter)
-    testCompileOnly(libs.strikt)
+    testCompileOnly(platform(libs.compose.bom))
+    testCompileOnly(libs.compose.runtime)
+    testImplementation(libs.core.stubs.provider)
+    testImplementation(libs.junit.jupiter)
+    testImplementation(libs.strikt)
+    testRuntimeOnly(libs.junit.platform.launcher)
 }
 
 android {
     namespace = "com.flixclusive.provider.app.stremio"
     buildFeatures {
         buildConfig = true
+    }
+    testOptions {
+        unitTests.all { it.useJUnitPlatform() }
     }
 }
 

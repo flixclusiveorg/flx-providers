@@ -69,7 +69,7 @@ internal object AddonUtil {
     }
 
     suspend fun DataStore<Preferences>.getAddons(): List<Addon> {
-        return getObject<List<Addon>>(STREAMIO_ADDONS_KEY, emptyList())!!
+        return getObject<List<Addon>>(STREAMIO_ADDONS_KEY, emptyList())!!.distinctByBaseUrl()
     }
     
     suspend fun OkHttpClient.downloadAddon(url: String): Addon? {
@@ -100,18 +100,19 @@ internal object AddonUtil {
         }
     }
 
-    suspend fun DataStore<Preferences>.updateAddon(addon: Addon): AddonAddResponse {
+    suspend fun DataStore<Preferences>.updateAddon(
+        addon: Addon,
+        previous: Addon = addon,
+    ): AddonAddResponse {
         try {
             val addons = getAddons().toMutableList()
-            val index = addons.indexOfFirst { it == addon }
+            val response = addons.replace(previous, addon)
 
-            if (index == -1) {
-                return Failed("Addon [${addon.name}] not found")
+            if (response == Success) {
+                setObject(STREAMIO_ADDONS_KEY, addons.toList())
             }
 
-            addons[index] = addon
-            setObject(STREAMIO_ADDONS_KEY, addons.toList())
-            return Success
+            return response
         } catch (e: Exception) {
             errorLog(e)
             return Failed(e.actualMessage)

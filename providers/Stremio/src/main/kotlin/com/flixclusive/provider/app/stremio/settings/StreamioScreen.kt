@@ -19,8 +19,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.mutableStateSetOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -42,6 +42,7 @@ import com.flixclusive.provider.app.stremio.core.util.AddonUtil.removeAddon
 import com.flixclusive.provider.app.stremio.core.util.AddonUtil.updateAddon
 import com.flixclusive.provider.app.stremio.core.util.Failed
 import com.flixclusive.provider.app.stremio.core.util.Success
+import com.flixclusive.provider.app.stremio.core.util.distinctByBaseUrl
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import com.flixclusive.provider.extensions.getStringAsFlow
@@ -61,7 +62,7 @@ internal fun StreamioScreen(
 ) {
     val context = LocalContext.current
 
-    val addons = remember { mutableStateSetOf<Addon>() }
+    val addons = remember { mutableStateListOf<Addon>() }
 
     LaunchedEffect(prefs) {
         prefs.getStringAsFlow(AddonUtil.STREAMIO_ADDONS_KEY)
@@ -70,7 +71,8 @@ internal fun StreamioScreen(
             .collectLatest { raw ->
                 val list = fromJson<List<Addon>>(raw)
 
-                addons.addAll(list)
+                addons.clear()
+                addons.addAll(list.distinctByBaseUrl())
             }
     }
 
@@ -151,10 +153,10 @@ internal fun StreamioScreen(
 
                         items(
                             count = addons.size,
-                            key = { addons.elementAt(it).id },
+                            key = { addons[it].baseUrl.orEmpty() },
                             contentType = { null }
                         ) { index ->
-                            val addon = addons.elementAt(index)
+                            val addon = addons[index]
 
                             AddonCard(
                                 addon = addon,

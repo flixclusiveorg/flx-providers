@@ -109,23 +109,7 @@ internal data class Addon(
         return super.equals(other)
     }
 
-    override fun hashCode(): Int {
-        var result = id.hashCode()
-        result = 31 * result + name.hashCode()
-        result = 31 * result + description.hashCode()
-        result = 31 * result + version.hashCode()
-        result = 31 * result + (logo?.hashCode() ?: 0)
-        result = 31 * result + (baseUrl?.hashCode() ?: 0)
-        result = 31 * result + catalogs.hashCode()
-        result = 31 * result + resources.hashCode()
-        result = 31 * result + types.hashCode()
-        result = 31 * result + (behaviorHints?.hashCode() ?: 0)
-        result = 31 * result + hasCatalog.hashCode()
-        result = 31 * result + hasStream.hashCode()
-        result = 31 * result + hasMeta.hashCode()
-        result = 31 * result + needsConfiguration.hashCode()
-        return result
-    }
+    override fun hashCode(): Int = baseUrl.hashCode()
 }
 
 

@@ -48,6 +48,7 @@ import com.flixclusive.provider.app.stremio.core.model.Addon
 import com.flixclusive.provider.app.stremio.core.util.AddonUtil
 import com.flixclusive.provider.app.stremio.core.util.AddonUtil.addAddon
 import com.flixclusive.provider.app.stremio.core.util.AddonUtil.downloadAddon
+import com.flixclusive.provider.app.stremio.core.util.AddonUtil.updateAddon
 import com.flixclusive.provider.app.stremio.core.util.Duplicate
 import com.flixclusive.provider.app.stremio.core.util.Failed
 import com.flixclusive.provider.app.stremio.core.util.Success
@@ -118,7 +119,13 @@ internal fun AddDialog(
                 return@launch
             }
 
-            when (val response = settings.addAddon(addon = addon)) {
+            val result = if (addonToEdit != null) {
+                settings.updateAddon(addon = addon, previous = addonToEdit)
+            } else {
+                settings.addAddon(addon = addon)
+            }
+
+            when (val response = result) {
                 Duplicate -> {
                     context.showToast("Addon [${addon.name}] is already installed!")
                 }
@@ -138,7 +145,10 @@ internal fun AddDialog(
                             message = "${addon.name} has catalogs. In order to load them, you must restart the app.",
                             duration = Toast.LENGTH_LONG
                         )
-                    } else context.showToast("Addon [${addon.name}] has been added!")
+                    } else {
+                        val action = if (addonToEdit != null) "updated" else "added"
+                        context.showToast("Addon [${addon.name}] has been $action!")
+                    }
                 }
             }
 
