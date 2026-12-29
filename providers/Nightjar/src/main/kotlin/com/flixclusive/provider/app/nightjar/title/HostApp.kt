@@ -52,8 +52,9 @@ internal class HostApp(private val activity: Activity) {
     suspend fun plugins(): List<InstalledPlugin> {
         val store = (activity as ViewModelStoreOwner).viewModelStore
         val app: ViewModel = store.keys().firstNotNullOf { key -> store.get(key)?.takeIf { it.javaClass.name == APP_VIEW_MODEL } }
-        val users = app.read("userSessionDataStore")!!
-        val repository = app.read("initializeProviders")!!.read("providerRepository")!!
+        val initializer = app.read("initializeProviders")!!
+        val users = initializer.read("userSessionDataStore")!!
+        val repository = initializer.read("providerRepository")!!
 
         val user = (users.get("getCurrentUserId") as Flow<*>).filterNotNull().first()
         val installed = repository.callSuspend("getProviders", user) as List<*>
