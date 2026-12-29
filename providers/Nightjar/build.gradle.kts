@@ -59,6 +59,7 @@ flxProvider {
     changelog = """
         ## 0.0.7
         - Opening a very long show from a party is less likely to crash the app.
+        - Drag the chat bubble right away to move it. Holding it now only opens the reactions.
 
         ## 0.0.6
         - Pick your own reactions, up to four. The pencil in the chat changes them.

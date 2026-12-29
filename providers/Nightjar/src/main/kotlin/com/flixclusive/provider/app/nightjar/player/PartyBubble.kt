@@ -71,7 +71,6 @@ internal class PartyBubble(
     private var unread = 0
     private var isHidden = false
     private var isPlaced = false
-    private var isMoved = false
     private var isDragged = false
     private var bars = Insets.NONE
     private var downX = 0f
@@ -198,22 +197,20 @@ internal class PartyBubble(
             MotionEvent.ACTION_DOWN -> {
                 downX = event.rawX
                 downY = event.rawY
-                isMoved = false
+                isDragged = false
                 isPressed = true
                 wake()
                 postDelayed(pickUp, ViewConfiguration.getLongPressTimeout().toLong())
             }
             MotionEvent.ACTION_MOVE ->
-                if (isHeld) {
-                    if (!isDragged && hypot(event.rawX - downX, event.rawY - downY) > slop) {
-                        isDragged = true
-                        onDragged()
-                    }
-                    if (isDragged) drag(event)
-                } else if (hypot(event.rawX - downX, event.rawY - downY) > slop) {
-                    isMoved = true
-                    isPressed = false
+                if (isDragged) {
+                    drag(event)
+                } else if (!isHeld && hypot(event.rawX - downX, event.rawY - downY) > slop) {
                     removeCallbacks(pickUp)
+                    isDragged = true
+                    lift()
+                    onDragged()
+                    drag(event)
                 } else {
                     // Picked up from wherever the finger rests by then.
                     grabX = event.rawX - x
@@ -224,7 +221,7 @@ internal class PartyBubble(
                 isPressed = false
                 if (isHeld) {
                     drop()
-                } else if (!isMoved && event.actionMasked == MotionEvent.ACTION_UP) {
+                } else if (event.actionMasked == MotionEvent.ACTION_UP) {
                     performClick()
                 }
             }
@@ -236,14 +233,19 @@ internal class PartyBubble(
     }
 
     private fun hold() {
-        isHeld = true
-        isDragged = false
-        isPressed = false
         performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        lift()
+        onHeld()
+    }
+
+    private fun lift() {
+        isHeld = true
+        isPressed = false
+        // It may still be snapping to the edge.
+        animate().cancel()
         animate().scaleX(HELD_SCALE).scaleY(HELD_SCALE).alpha(1f).setDuration(EXIT_MS).setInterpolator(OvershootInterpolator(2f))
             .withEndAction(null)
         onMoved()
-        onHeld()
     }
 
     private fun drag(event: MotionEvent) {
