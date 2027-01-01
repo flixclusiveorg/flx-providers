@@ -65,7 +65,7 @@ flxProvider {
 
     versionMajor = 1
     versionMinor = 0
-    versionPatch = 5
+    versionPatch = 6
     versionBuild = 1
 
     iconUrl = "https://i.imgur.com/qd6zqII.png"
