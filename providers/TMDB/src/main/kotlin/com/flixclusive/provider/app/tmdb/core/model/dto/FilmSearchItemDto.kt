@@ -42,6 +42,7 @@ internal data class FilmSearchItemDto(
             rating = voteAverage,
             adult = adult,
             language = originalLanguage,
+            genres = genreIds.toListGenres(),
             releaseDate = (releaseDate ?: firstAirDate).parseToEpochMillis(),
             externalIds = mapOf(MediaIdSource.TMDB to id.toString()),
         )

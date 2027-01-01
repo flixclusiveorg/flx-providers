@@ -24,6 +24,12 @@ dependencies {
     compileOnly(libs.datastore)
     implementation(projects.util)
     implementation(libs.kotlinx.serialization.json)
+    testCompileOnly(platform(libs.compose.bom))
+    testCompileOnly(libs.compose.runtime)
+    testImplementation(libs.core.stubs.provider)
+    testImplementation(libs.junit.jupiter)
+    testImplementation(libs.strikt)
+    testRuntimeOnly(libs.junit.platform.launcher)
 }
 
 android {
@@ -31,6 +37,10 @@ android {
 
     buildFeatures {
         buildConfig = true
+    }
+
+    testOptions {
+        unitTests.all { it.useJUnitPlatform() }
     }
 
     defaultConfig {
